@@ -1,0 +1,231 @@
+.orb {
+  --s: clamp(220px, 38dvh, 320px);
+  --r: calc(var(--s) * 0.34);
+  --orb: var(--c-accent);
+  position: relative;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--c-text);
+  cursor: pointer;
+  perspective: 900px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.orb:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 6px;
+}
+
+.orb[data-state="listening"] {
+  --orb: var(--c-listen);
+}
+
+.orb > * {
+  position: absolute;
+  pointer-events: none;
+}
+
+.orb__glow {
+  inset: 8%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--orb), transparent 68%);
+  opacity: 0.22;
+  animation: orb-breathe 3.2s ease-in-out infinite;
+}
+
+.orb__core {
+  left: 50%;
+  top: 50%;
+  width: calc(var(--s) * 0.26);
+  height: calc(var(--s) * 0.26);
+  margin: calc(var(--s) * -0.13) 0 0 calc(var(--s) * -0.13);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, var(--orb) 38%, transparent 72%);
+  opacity: 0.75;
+  animation: orb-breathe 3.2s ease-in-out infinite;
+}
+
+.orb__pulse {
+  inset: 14%;
+  border-radius: 50%;
+  border: 2px solid var(--orb);
+  opacity: 0;
+}
+
+.orb[data-state="listening"] .orb__pulse {
+  animation: orb-pulse 1.6s var(--m-ease) infinite;
+}
+
+.orb__sphere {
+  left: 50%;
+  top: 50%;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
+  transform-style: preserve-3d;
+  transform: rotateX(-18deg) rotateY(0deg);
+  animation: orb-spin 30s linear infinite;
+  opacity: 0.45;
+  transition: opacity var(--m-duration) var(--m-ease);
+}
+
+.orb:not([data-state="idle"]) .orb__sphere {
+  opacity: 1;
+}
+
+.orb[data-state="thinking"] .orb__sphere {
+  animation-duration: 6s;
+}
+
+.orb__mer,
+.orb__par {
+  position: absolute;
+  border: 1px solid var(--orb);
+  border-radius: 50%;
+}
+
+.orb__mer {
+  inset: 0;
+  opacity: 0.6;
+  transform: rotateY(calc(var(--i) * 22.5deg));
+}
+
+.orb__mer[data-solid="true"] {
+  border-width: 2px;
+  opacity: 1;
+}
+
+.orb__par {
+  left: 50%;
+  top: 50%;
+  width: calc(var(--r) * 2 * var(--k));
+  height: calc(var(--r) * 2 * var(--k));
+  margin: calc(var(--r) * var(--k) * -1) 0 0 calc(var(--r) * var(--k) * -1);
+  opacity: 0.5;
+  transform: translateY(calc(var(--r) * var(--h) * -1)) rotateX(90deg);
+}
+
+.orb__bars {
+  inset: 0;
+}
+
+.orb__bars i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: calc(var(--s) * 0.075);
+  margin: calc(var(--s) * -0.0375) 0 0 -1.5px;
+  border-radius: 2px;
+  background: var(--orb);
+  opacity: 0.45;
+  --lv: 0.3;
+  transform: rotate(calc(var(--i) * 6deg)) translateY(calc(var(--s) * -0.44)) scaleY(var(--lv));
+}
+
+.orb[data-state="listening"] .orb__bars i,
+.orb[data-state="speaking"] .orb__bars i {
+  opacity: 1;
+  --lv: var(--b);
+  animation: orb-level var(--d) ease-in-out infinite alternate;
+}
+
+.orb[data-state="speaking"] .orb__bars i {
+  animation-duration: calc(var(--d) * 0.7);
+}
+
+.orb[data-state="thinking"] .orb__bars i {
+  --lv: 0.55;
+  animation: orb-sweep 1.2s linear infinite;
+  animation-delay: calc(var(--i) * -20ms);
+}
+
+.orb__orbit {
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(72deg) rotateY(-14deg);
+}
+
+.orb__ring,
+.orb__sat-wrap {
+  position: absolute;
+  inset: calc(var(--s) * 0.02);
+  border-radius: 50%;
+}
+
+.orb__ring {
+  border: 1px solid var(--c-surface-border);
+}
+
+.orb__sat-wrap {
+  animation: orb-orbit 12s linear infinite;
+}
+
+.orb__sat {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--c-listen);
+  box-shadow: 0 0 12px var(--c-listen);
+}
+
+@property --lv {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0.3;
+}
+
+@keyframes orb-spin {
+  to {
+    transform: rotateX(-18deg) rotateY(360deg);
+  }
+}
+
+@keyframes orb-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orb-breathe {
+  50% {
+    transform: scale(1.12);
+    opacity: 0.9;
+  }
+}
+
+@keyframes orb-pulse {
+  from {
+    transform: scale(0.8);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+@keyframes orb-level {
+  to {
+    --lv: 1;
+  }
+}
+
+@keyframes orb-sweep {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  20% {
+    opacity: 1;
+  }
+}

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { MetricsSchema, headerText, type Metrics as MetricsData } from "@founderos/contract";
+import { MetricsSchema, type Metrics } from "@founderos/contract";
 
 const REFRESH_MS = 30_000;
 
-/** "3 waiting, median 3h 10m" for the header. Renders nothing until the BFF has answered. */
-export function Metrics() {
-  const [metrics, setMetrics] = useState<MetricsData | null>(null);
+/** Decisions waiting and the median answer time. Null until the BFF has answered. */
+export function useMetrics(): Metrics | null {
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -25,10 +25,5 @@ export function Metrics() {
     };
   }, []);
 
-  if (!metrics) return null;
-  return (
-    <p className="metrics" data-testid="metrics" title={metrics.summary}>
-      {headerText(metrics)}
-    </p>
-  );
+  return metrics;
 }
