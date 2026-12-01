@@ -3,6 +3,7 @@ import { HealthSchema } from "@founderos/contract";
 import { Metrics } from "./components/Metrics.js";
 import { LookSwitch } from "./looks/LookSwitch.js";
 import { useLook } from "./looks/useLook.js";
+import { Ask } from "./modes/ask/Ask.js";
 import { BackdropHost } from "./scene/BackdropHost.js";
 import "./styles.css";
 
@@ -21,13 +22,18 @@ export function App() {
       .catch(() => setStatus("down"));
   }, []);
 
+  const asking = window.location.pathname === "/ask";
   return (
     <>
       <BackdropHost tokens={tokens} />
       <header className="topbar">
         <Metrics />
       </header>
-      <main className="stage">
+      <nav className="nav-mode" aria-label="Mode">
+        <a href="/" aria-current={asking ? undefined : "page"}>Home</a>
+        <a href="/ask" data-testid="nav-ask" aria-current={asking ? "page" : undefined}>Ask</a>
+      </nav>
+      {asking ? <Ask /> : <main className="stage">
         <section className="card" data-status={status}>
           <p className="card__eyebrow">
             <i className="dot" />
@@ -46,7 +52,7 @@ export function App() {
             </span>
           </div>
         </section>
-      </main>
+      </main>}
       <LookSwitch look={look} onChange={setLook} />
     </>
   );

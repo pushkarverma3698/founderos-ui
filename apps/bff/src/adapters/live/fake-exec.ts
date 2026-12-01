@@ -8,6 +8,8 @@ export function createFakeExec(): { exec: Exec; writes: string[][]; calls: strin
   const writes: string[][] = [];
   const calls: string[][] = [];
   const unblocked = new Set<string>();
+  const started = new Set<string>();
+  let nextId = 21;
   const exec: Exec = async (file, args) => {
     const call = [file, ...args];
     calls.push(call);
@@ -29,6 +31,17 @@ export function createFakeExec(): { exec: Exec; writes: string[][]; calls: strin
       unblocked.add(`${args[3]} ${args[1]}`);
       return "";
     }
+    if (file === "tracker" && args[0] === "add") {
+      writes.push(call);
+      const title = args[args.indexOf("--") + 1] ?? "";
+      return `added T-${nextId++}: ${title}\nhttps://example.invalid/trackers/${args[2]}.csv\n`;
+    }
+    if (file === "sudo") {
+      writes.push(call);
+      started.add(args[args.length - 1] ?? "");
+      return "";
+    }
+    if (file === "systemctl" && args[0] === "show" && started.has(args[1] ?? "")) return "ActiveState=active\n";
     if (file === "gh" && args[1]?.includes("/check-runs")) return fx(args[1].includes("lantern") ? "check-runs-green.json" : "check-runs-red.json");
     if (file === "gh" && args[1]?.includes("/pulls?")) return args[1].includes("lantern") ? fx("pulls.json") : "[]";
     if (file === "systemctl" && args[1]?.includes("claude-routine@lantern")) return fx("systemctl-lantern.txt");

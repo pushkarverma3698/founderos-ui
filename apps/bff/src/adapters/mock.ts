@@ -1,7 +1,8 @@
-import type { Brief, BriefLine, Decision, Event, IdeaCreated, IdeaPreview, Project, Run } from "@founderos/contract";
+import type { Brief, BriefLine, Decision, Event, IdeaCreated, IdeaDraft, IdeaPreview, Project, RoutineStart, Run } from "@founderos/contract";
+import { draftIdea } from "../ideas/classify.js";
 import { buildDecisions } from "./mock-decisions.js";
 import { buildProjects, buildRuns } from "./mock-data.js";
-import type { Adapter } from "./types.js";
+import { InvalidInputError, type Adapter } from "./types.js";
 
 export type MockOptions = { now?: () => number; eventEveryMs?: number };
 
@@ -13,7 +14,8 @@ export function createMockAdapter(opts: MockOptions = {}): Adapter {
   const decisions: Decision[] = buildDecisions(now());
   const runs: Run[] = buildRuns(now());
   const listeners = new Set<(e: Event) => void>();
-  const ideas: IdeaCreated[] = [];
+  const ideas: IdeaCreated[] = []; // filed cards, in memory
+  const started = new Set<string>(); // routines "Build now" started this run
   let timer: ReturnType<typeof setInterval> | undefined;
   let tick = 0;
 
@@ -110,16 +112,21 @@ export function createMockAdapter(opts: MockOptions = {}): Adapter {
       if (d) d.status = "done";
     },
     async previewIdea(text: string): Promise<IdeaPreview> {
-      const lower = text.toLowerCase();
-      const hit = projects.find((p) => lower.includes(p.name.split(" ")[0]?.toLowerCase() ?? "")) ?? projectAt(0);
-      const title = text.trim().split(/\s+/).slice(0, 8).join(" ");
-      return { projectId: hit.id, card: { title, criteria: [`${title} works end to end`, "A test proves it", "Nothing else changes"] } };
+      const draft = draftIdea(text, projects);
+      return { ...draft, projects: projects.map((p) => p.id) };
     },
-    async createIdea(text: string): Promise<IdeaCreated> {
-      const { projectId } = await this.previewIdea(text);
-      const created = { cardId: `T-${100 + ideas.length}`, projectId };
+    async createIdea(draft: IdeaDraft): Promise<IdeaCreated> {
+      if (!projects.some((p) => p.id === draft.projectId)) throw new InvalidInputError(`unknown project ${draft.projectId}`);
+      const created = { cardId: `T-${100 + ideas.length}`, projectId: draft.projectId, url: `https://example.invalid/trackers/${draft.projectId}.csv` };
       ideas.push(created);
       return created;
+    },
+    async startRoutine(projectId: string): Promise<RoutineStart> {
+      if (!projects.some((p) => p.id === projectId)) throw new InvalidInputError(`unknown project ${projectId}`);
+      const watchUrl = `/watch?project=${projectId}`;
+      if (started.has(projectId) || runs.some((r) => r.projectId === projectId && r.state === "running")) return { projectId, state: "already-running", watchUrl };
+      started.add(projectId);
+      return { projectId, state: "started", watchUrl };
     },
     subscribe(listener) {
       listeners.add(listener);

@@ -5,6 +5,7 @@ import {
   DecisionListSchema,
   IdeaCreatedSchema,
   IdeaPreviewSchema,
+  RoutineStartSchema,
   ProjectListSchema,
   ProjectSchema,
   RunListSchema,
@@ -62,15 +63,37 @@ describe("read routes", () => {
 });
 
 describe("ideas", () => {
-  it("preview writes nothing, create returns a card id", async () => {
+  const card = { title: "Share button", why: "People ask for it", doneWhen: "It works" };
+  it("preview writes nothing and suggests project, type and card; filing returns an id; bad input is 400", async () => {
     const app = setup();
     const preview = IdeaPreviewSchema.parse(await (await app.request(...post("/api/ideas/preview", { text: "Lantern needs a share button" }))).json());
-    expect(preview.projectId).toBe("lantern");
-    expect(preview.card.criteria.length).toBeGreaterThan(0);
-    const a = IdeaCreatedSchema.parse(await (await app.request(...post("/api/ideas", { text: "Lantern needs a share button" }))).json());
-    const b = IdeaCreatedSchema.parse(await (await app.request(...post("/api/ideas", { text: "Second idea" }))).json());
+    expect(preview).toMatchObject({ projectId: "lantern", type: "feature", matched: true });
+    expect(preview.projects).toContain("harbor");
+    expect(preview.card.doneWhen.length).toBeGreaterThan(0);
+    const a = IdeaCreatedSchema.parse(await (await app.request(...post("/api/ideas", { projectId: "lantern", type: "feature", card }))).json());
+    const b = IdeaCreatedSchema.parse(await (await app.request(...post("/api/ideas", { projectId: "harbor", type: "bug", card }))).json());
     expect(a.cardId).not.toBe(b.cardId);
     expect((await app.request(...post("/api/ideas", {}))).status).toBe(400);
+    expect((await app.request(...post("/api/ideas", { projectId: "lantern", type: "epic", card }))).status).toBe(400);
+    expect((await app.request(...post("/api/ideas", { projectId: "nope", type: "bug", card }))).status).toBe(400);
+  });
+  it("build now starts once, then says already running; unknown project is 400", async () => {
+    const app = setup();
+    const first = RoutineStartSchema.parse(await (await app.request(...post("/api/routines/lantern/start"))).json());
+    expect(first).toEqual({ projectId: "lantern", state: "started", watchUrl: "/watch?project=lantern" });
+    expect(RoutineStartSchema.parse(await (await app.request(...post("/api/routines/lantern/start"))).json()).state).toBe("already-running");
+    expect((await app.request(...post("/api/routines/kestrel/start"))).status).toBe(200);
+    expect((await app.request(...post("/api/routines/nope/start"))).status).toBe(400);
+  });
+  it("a cross-site form post (no JSON content type) is refused before it starts or files anything", async () => {
+    const app = setup();
+    const form = (path: string, type?: string): [string, RequestInit] => [path, { method: "POST", headers: type ? { "content-type": type } : {}, body: type ? "a=1" : undefined }];
+    for (const type of [undefined, "application/x-www-form-urlencoded", "text/plain", "multipart/form-data; boundary=x"]) {
+      expect((await app.request(...form("/api/routines/lantern/start", type))).status).toBe(415);
+      expect((await app.request(...form("/api/ideas", type))).status).toBe(415);
+    }
+    expect(RoutineStartSchema.parse(await (await app.request(...post("/api/routines/lantern/start"))).json()).state).toBe("started");
+    expect((await app.request("/api/health")).status).toBe(200);
   });
 });
 

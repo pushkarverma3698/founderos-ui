@@ -4,6 +4,7 @@ import { tailscaleAuth } from "./auth.js";
 import { createAdapter } from "./adapters/index.js";
 import type { Adapter } from "./adapters/types.js";
 import { createDecisionService } from "./decisions.js";
+import { jsonOnlyWrites } from "./json-only.js";
 import { createMetricsStore, withMetrics, type MetricsStore } from "./metrics.js";
 import { briefRoutes } from "./routes/brief.js";
 import { decisionRoutes } from "./routes/decisions.js";
@@ -29,6 +30,7 @@ export function createApp(
 ): Hono {
   const app = new Hono();
   if (opts.allowedLogins) app.use("*", tailscaleAuth(opts.allowedLogins));
+  app.use("*", jsonOnlyWrites);
   const metrics = opts.metrics ?? createMetricsStore();
   const adapter = withMetrics(rawAdapter, metrics);
   const deps = { adapter, decisions: decisions ?? createDecisionService(adapter), metrics };

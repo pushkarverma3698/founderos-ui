@@ -15,6 +15,9 @@ function parseStamp(s: string | undefined): string | undefined {
   return Number.isNaN(t) ? undefined : new Date(t).toISOString();
 }
 
+/** A project name that is safe to put in a unit name. Checked before every systemctl call. */
+export const UNIT_NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
+
 export function parseShow(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const line of text.split("\n")) {
@@ -27,6 +30,15 @@ export function parseShow(text: string): Record<string, string> {
 /** Last run of each `claude-routine@<name>.service`. On a Mac there is no systemctl: returns [] and logs once. */
 export function createRoutines(exec: Exec, logOnce: LogOnce, readText: ReadText = (p) => readFile(p, "utf8")) {
   return {
+    /** True when systemd says the unit is active or activating. Errors propagate: never start a routine blind. */
+    async isRunning(name: string): Promise<boolean> {
+      const state = parseShow(await exec("systemctl", ["show", `claude-routine@${name}.service`, "-p", "ActiveState"])).ActiveState;
+      return state === "active" || state === "activating";
+    },
+    /** The one sudo the BFF has: a sudoers drop-in allows exactly `systemctl start claude-routine@*.service`. */
+    async start(name: string): Promise<void> {
+      await exec("sudo", ["-n", "systemctl", "start", `claude-routine@${name}.service`]);
+    },
     async lastRun(name: string): Promise<RoutineRun | undefined> {
       let props: Record<string, string>;
       try {

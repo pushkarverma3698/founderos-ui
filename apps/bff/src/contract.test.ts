@@ -3,8 +3,11 @@ import {
   BriefSchema,
   DecisionActionResultSchema,
   DecisionListSchema,
+  IdeaCreatedSchema,
+  IdeaPreviewSchema,
   ProjectListSchema,
   ProjectSchema,
+  RoutineStartSchema,
   RunListSchema,
 } from "@founderos/contract";
 import { createLiveAdapter } from "./adapters/live/index.js";
@@ -144,9 +147,39 @@ describe("live adapter", () => {
     }
   });
 
-  it("ideas are not implemented live: routes answer 501", async () => {
-    const app = createApp(createLiveAdapter({ exec: createFakeExec().exec, readText: async () => "" }));
-    expect((await app.request(...post("/api/ideas/preview", { text: "x" }))).status).toBe(501);
-    expect((await app.request(...post("/api/ideas", { text: "x" }))).status).toBe(501);
+  it("ideas: preview picks from tracker project names; filing is one tracker add argument array; the title and notes never become flags", async () => {
+    const fake = createFakeExec();
+    const app = createApp(createLiveAdapter({ exec: fake.exec, readText: async () => "" }));
+    const preview = IdeaPreviewSchema.parse(await (await app.request(...post("/api/ideas/preview", { text: "Harbor invoices crash on export" }))).json());
+    expect(preview).toMatchObject({ projectId: "harbor", type: "bug", projects: ["lantern", "harbor"] });
+    const card = { title: "--project evil", why: "-x; echo hi", doneWhen: "Done" };
+    const res = await app.request(...post("/api/ideas", { projectId: "lantern", type: "improvement", card }));
+    expect(IdeaCreatedSchema.parse(await res.json())).toEqual({ cardId: "T-21", projectId: "lantern", url: "https://example.invalid/trackers/lantern.csv" });
+    expect(fake.writes).toEqual([["tracker", "add", "--project", "lantern", "--type", "improvement", "--notes=Why: -x; echo hi\nDone when: Done", "--", "--project evil"]]);
+    expect((await app.request(...post("/api/ideas", { projectId: "../etc", type: "bug", card }))).status).toBe(400);
+    expect((await app.request(...post("/api/ideas", { projectId: "nope", type: "bug", card }))).status).toBe(400);
+    expect(fake.writes).toHaveLength(1);
+  });
+
+  it("build now: sudo -n systemctl start only for a known, well-formed project; running means no start", async () => {
+    const fake = createFakeExec();
+    const app = createApp(createLiveAdapter({ exec: fake.exec, readText: async () => "" }));
+    const start = async (p: string) => app.request(...post(`/api/routines/${encodeURIComponent(p)}/start`));
+    expect(RoutineStartSchema.parse(await (await start("lantern")).json()).state).toBe("started");
+    expect(fake.writes).toEqual([["sudo", "-n", "systemctl", "start", "claude-routine@lantern.service"]]);
+    expect(RoutineStartSchema.parse(await (await start("lantern")).json()).state).toBe("already-running");
+    for (const bad of ["nope", "Lantern", "-lantern", "a b", "lantern.service", "../x"]) expect((await start(bad)).status).toBe(400);
+    expect(fake.writes).toHaveLength(1);
+  });
+
+  it("build now: an activating unit is already running, and a failing systemctl show starts nothing", async () => {
+    const fake = createFakeExec();
+    const activating = createApp(createLiveAdapter({ exec: async (f, a) => (f === "systemctl" && a[0] === "show" ? "ActiveState=activating\n" : fake.exec(f, a)), readText: async () => "" }));
+    expect(RoutineStartSchema.parse(await (await activating.request(...post("/api/routines/harbor/start"))).json()).state).toBe("already-running");
+    const blind = createApp(createLiveAdapter({ exec: async (f, a) => (f === "systemctl" ? Promise.reject(new Error("no systemd")) : fake.exec(f, a)), readText: async () => "" }));
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect((await blind.request(...post("/api/routines/harbor/start"))).status).toBe(500);
+    quiet.mockRestore();
+    expect(fake.writes).toEqual([]);
   });
 });
