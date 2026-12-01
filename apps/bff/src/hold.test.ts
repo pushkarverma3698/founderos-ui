@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DecisionListSchema, DecisionActionResultSchema } from "@founderos/contract";
+import { createFakeExec } from "./adapters/live/fake-exec.js";
+import { createLiveAdapter } from "./adapters/live/index.js";
 import { createMockAdapter } from "./adapters/mock.js";
 import type { Adapter } from "./adapters/types.js";
 import { createApp } from "./app.js";
@@ -89,6 +91,7 @@ describe("T-29: write in flight and missing default", () => {
   const slowApp = (holdMs = 20, defaultText = "Hosted") => {
     const mock = createMockAdapter();
     let release!: () => void;
+    let stall: Promise<void> | undefined;
     const gate = new Promise<void>((r) => (release = r));
     const apply = vi.fn(async (id: string, a: Parameters<Adapter["applyDecision"]>[1]) => {
       await gate;
@@ -97,9 +100,18 @@ describe("T-29: write in flight and missing default", () => {
     const adapter: Adapter = {
       ...mock,
       applyDecision: apply,
-      listDecisions: async () => (await mock.listDecisions()).map((d) => (d.id === "d-003" ? { ...d, default: defaultText } : d)),
+      listDecisions: async () => {
+        const rows = (await mock.listDecisions()).map((d) => (d.id === "d-003" ? { ...d, default: defaultText } : d));
+        await stall;
+        return rows;
+      },
     };
-    return { app: createApp(adapter, createDecisionService(adapter, { holdMs })), apply, release };
+    const stallList = (): (() => void) => {
+      let go!: () => void;
+      stall = new Promise<void>((r) => (go = r));
+      return go;
+    };
+    return { app: createApp(adapter, createDecisionService(adapter, { holdMs })), apply, release, stallList };
   };
   const ok = (r: Response) => r.status;
 
@@ -137,5 +149,41 @@ describe("T-29: write in flight and missing default", () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(apply).not.toHaveBeenCalled();
     expect(ok(await app.request(...post("/api/decisions/d-003/later")))).toBe(200);
+  });
+
+  it("a second answer whose list() was read mid-write but returns after it settles is still 409", async () => {
+    const { app, apply, release, stallList } = slowApp();
+    await app.request(...post("/api/decisions/d-001/answer", { text: "A" }));
+    await new Promise((r) => setTimeout(r, 60));
+    const unstall = stallList();
+    const second = app.request(...post("/api/decisions/d-001/answer", { text: "B" }));
+    await new Promise((r) => setTimeout(r, 10));
+    release();
+    await new Promise((r) => setTimeout(r, 10));
+    unstall();
+    expect((await second).status).toBe(409);
+    await new Promise((r) => setTimeout(r, 60));
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("live adapter: one unblock for two answers mid-write, and a missing default is refused", async () => {
+    const fake = createFakeExec();
+    let unblocks = 0;
+    const live = createLiveAdapter({
+      exec: async (f, a) => {
+        if (f === "tracker" && a[0] === "unblock") {
+          unblocks++;
+          await new Promise((r) => setTimeout(r, 150));
+        }
+        return fake.exec(f, a);
+      },
+    });
+    const app = createApp(live, createDecisionService(live, { holdMs: 20 }));
+    expect((await app.request(...post("/api/decisions/lantern:T-4/answer", { text: "Hosted" }))).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 60));
+    expect((await app.request(...post("/api/decisions/lantern:T-4/answer", { text: "Self-hosted" }))).status).toBe(409);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(unblocks).toBe(1);
+    expect((await app.request(...post("/api/decisions/lantern:T-7/default"))).status).toBe(409);
   });
 });

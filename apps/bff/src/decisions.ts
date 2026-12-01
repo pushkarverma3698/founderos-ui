@@ -48,6 +48,8 @@ export function createDecisionService(adapter: Adapter, opts: { holdMs?: number;
   }
 
   async function act(id: string, action: HeldAction): Promise<ActionOutcome> {
+    // Before the await too: a write may settle while list() is out, and its stale row would still read waiting.
+    if (held.has(id)) return { ok: false, status: 409, error: "decision is pending" };
     const d = (await list()).find((x) => x.id === id);
     if (!d) return { ok: false, status: 404, error: "no such decision" };
     if (d.status !== "waiting") return { ok: false, status: 409, error: `decision is ${d.status}` };
