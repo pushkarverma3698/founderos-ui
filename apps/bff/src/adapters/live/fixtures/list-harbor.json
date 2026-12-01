@@ -1,0 +1,20 @@
+[
+ {
+  "task": "T-2",
+  "title": "Retire the old export",
+  "status": "Blocked",
+  "holder": "",
+  "environment": "",
+  "run": "",
+  "branch": "",
+  "pr": "",
+  "next_step": "",
+  "blocker": "needs founder: May the agent delete the old export table?",
+  "type": "feature",
+  "updated": "2026-11-30T09:00Z",
+  "asked": "2026-11-28T10:00Z",
+  "default": "none: keep it",
+  "reversible": "no",
+  "notes": "Invented fixture row."
+ }
+]

@@ -1,0 +1,193 @@
+import { IdeaTypeSchema, type Brief, type BriefLine, type Decision, type Event, type IdeaCreated, type IdeaDraft, type IdeaPreview, type Project, type RoutineStart, type Run } from "@founderos/contract";
+import { draftIdea, notesFor } from "../../ideas/classify.js";
+import { InvalidInputError, type Adapter, type DecisionAction } from "../types.js";
+import { hasDefault } from "../../decision-default.js";
+import { parseDecisionId, toDecision } from "./decisions.js";
+import { createLogOnce, realExec, type Exec, type LogOnce } from "./exec.js";
+import { createGithub } from "./github.js";
+import { createRoutines, UNIT_NAME_RE, type ReadText } from "./routines.js";
+import { createTracker } from "./tracker.js";
+
+export type LiveOptions = { exec?: Exec; readText?: ReadText; now?: () => number; pollMs?: number; logOnce?: LogOnce };
+
+/** Adapter over the real tracker, `gh api` and systemd. Writes only `tracker unblock`, `tracker add` and the one narrow `sudo systemctl start`. */
+export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
+  const exec = opts.exec ?? realExec;
+  const now = opts.now ?? Date.now;
+  const logOnce = opts.logOnce ?? createLogOnce();
+  const tracker = createTracker(exec);
+  const github = createGithub(exec, logOnce);
+  const routines = createRoutines(exec, logOnce, opts.readText);
+  const applied = new Map<string, Decision>(); // BFF state only: decisions written this run, shown as done
+  const ciCache = new Map<string, { at: number; state: Project["ciState"] }>();
+
+  async function waiting(): Promise<Decision[]> {
+    const needs = await tracker.needs();
+    const out: Decision[] = [];
+    for (const project of new Set(needs.map((n) => n.project))) {
+      const want = new Set(needs.filter((n) => n.project === project).map((n) => n.task));
+      for (const row of await tracker.list(project)) {
+        if (want.has(row.task ?? "") && row.status === "Blocked") out.push(toDecision(project, row, now()));
+      }
+    }
+    return out.sort((a, b) => a.askedAt.localeCompare(b.askedAt));
+  }
+
+  const listDecisions = async (): Promise<Decision[]> => {
+    const open = await waiting();
+    const ids = new Set(open.map((d) => d.id));
+    return [...open, ...[...applied.values()].filter((d) => !ids.has(d.id))];
+  };
+
+  async function ci(repo: string, base: string): Promise<Project["ciState"]> {
+    const hit = ciCache.get(repo);
+    if (hit && now() - hit.at < 60_000) return hit.state;
+    const state = await github.ciState(repo, base);
+    ciCache.set(repo, { at: now(), state });
+    return state;
+  }
+
+  /** A project name reaches argv or a unit name only if it is well formed and the tracker lists it. */
+  async function knownProject(id: string): Promise<void> {
+    if (!UNIT_NAME_RE.test(id)) throw new InvalidInputError(`bad project name ${JSON.stringify(id)}`);
+    if (!(await tracker.projects()).some((p) => p.project === id)) throw new InvalidInputError(`unknown project ${id}`);
+  }
+
+  async function listProjects(): Promise<Project[]> {
+    const [projects, open, notes] = await Promise.all([tracker.projects(), waiting(), routines.lastNotes()]);
+    return Promise.all(
+      projects.map(async (p): Promise<Project> => {
+        const run = await routines.lastRun(p.project);
+        const lastRunAt = [run?.startedAt, notes.get(p.project)].filter((x): x is string => !!x).sort().at(-1);
+        return {
+          id: p.project,
+          name: p.project,
+          repo: p.repo,
+          decisionsWaiting: open.filter((d) => d.projectId === p.project).length,
+          ...(lastRunAt ? { lastRunAt } : {}),
+          ciState: await ci(p.repo, p.base),
+        };
+      }),
+    );
+  }
+
+  async function listRuns(): Promise<Run[]> {
+    const projects = await tracker.projects();
+    const runs: Run[] = [];
+    for (const p of projects) {
+      const run = await routines.lastRun(p.project);
+      if (!run) continue;
+      const to = Date.parse(run.endedAt ?? new Date(now()).toISOString()) + 5 * 60_000;
+      const prs = (await github.mergedPrs(p.repo))
+        .filter((pr) => Date.parse(pr.mergedAt) >= Date.parse(run.startedAt) && Date.parse(pr.mergedAt) <= to)
+        .map(({ number, title, url }) => ({ number, title, url }));
+      runs.push({ id: `${p.project}@${run.startedAt}`, projectId: p.project, ...run, prs, ci: await ci(p.repo, p.base) });
+    }
+    return runs.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  }
+
+  async function getBrief(since: Date): Promise<Brief> {
+    const [projects, decisions, runs] = await Promise.all([listProjects(), waiting(), listRuns()]);
+    const from = since.getTime();
+    const generatedAt = new Date(now()).toISOString();
+    const lines = (id: string): BriefLine[] => {
+      const out: BriefLine[] = [];
+      for (const r of runs.filter((x) => x.projectId === id && Date.parse(x.startedAt) >= from)) {
+        for (const pr of r.prs) out.push({ kind: "merged", text: `Merged #${pr.number}: ${pr.title}`, at: r.endedAt ?? r.startedAt });
+        if (r.state === "failed") out.push({ kind: "run", text: `${r.routine} failed`, at: r.endedAt ?? r.startedAt });
+        if (r.state === "running") out.push({ kind: "run", text: `${r.routine} is running`, at: r.startedAt });
+      }
+      for (const d of decisions.filter((x) => x.projectId === id && Date.parse(x.askedAt) >= from)) {
+        out.push({ kind: "decision", text: `Needs you: ${d.title}`, at: d.askedAt });
+      }
+      return out.sort((a, b) => b.at.localeCompare(a.at));
+    };
+    return {
+      since: since.toISOString(),
+      generatedAt,
+      projects: projects
+        .map((p) => {
+          const l = lines(p.id);
+          if (p.ciState === "red") l.unshift({ kind: "ci-red", text: "CI is red", at: generatedAt });
+          return { projectId: p.id, name: p.name, ciState: p.ciState, lines: l };
+        })
+        .filter((p) => p.lines.length > 0),
+    };
+  }
+
+  const listeners = new Set<(event: Event) => void>();
+  const seen = new Set<string>();
+  let primed = false;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  async function tick(): Promise<void> {
+    try {
+      for (const d of await waiting()) {
+        if (primed && !seen.has(d.id)) for (const l of listeners) l({ type: "decision.new", at: d.askedAt, decision: d });
+        seen.add(d.id);
+      }
+      primed = true;
+    } catch (err) {
+      // allow-failopen: the next poll retries; the feed just misses a beat
+      logOnce("poll", `decision poll: ${String(err)}`);
+    }
+  }
+
+  return {
+    getBrief,
+    listDecisions,
+    listProjects,
+    async getProject(id) {
+      return (await listProjects()).find((p) => p.id === id);
+    },
+    listRuns,
+    async applyDecision(id: string, action: DecisionAction): Promise<void> {
+      const ref = parseDecisionId(id);
+      const d = (await waiting()).find((x) => x.id === id);
+      if (!ref || !d) throw new Error(`no waiting tracker row for ${id}`);
+      if (action.kind === "default") {
+        if (!hasDefault(d)) throw new Error(`${id} has no default to take`);
+        await tracker.unblock(ref.project, ref.task, { takeDefault: true });
+      } else {
+        await tracker.unblock(ref.project, ref.task, { note: action.text });
+      }
+      applied.set(id, { ...d, status: "done" });
+    },
+    async previewIdea(text: string): Promise<IdeaPreview> {
+      const names = (await tracker.projects()).map((p) => p.project);
+      const { projectId, matched, type, card } = draftIdea(text, names.map((id) => ({ id, name: id })));
+      return { projectId, matched, type, card, projects: names };
+    },
+    async createIdea(draft: IdeaDraft): Promise<IdeaCreated> {
+      await knownProject(draft.projectId);
+      const type = IdeaTypeSchema.parse(draft.type);
+      const title = draft.card.title.replace(/\s+/g, " ").trim();
+      if (!title) throw new InvalidInputError("the card needs a title");
+      const made = await tracker.add(draft.projectId, type, notesFor(draft.card), title);
+      return { ...made, projectId: draft.projectId };
+    },
+    async startRoutine(projectId: string): Promise<RoutineStart> {
+      await knownProject(projectId);
+      const watchUrl = `/watch?project=${projectId}`;
+      if (await routines.isRunning(projectId)) return { projectId, state: "already-running", watchUrl };
+      await routines.start(projectId);
+      return { projectId, state: "started", watchUrl };
+    },
+    /** The tracker has no push: one shared poll for every open client emits decisions that were not there before. */
+    subscribe(listener: (event: Event) => void) {
+      listeners.add(listener);
+      if (!timer) {
+        void tick();
+        timer = setInterval(() => void tick(), opts.pollMs ?? 30_000);
+      }
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0 && timer) {
+          clearInterval(timer);
+          timer = undefined;
+          seen.clear();
+          primed = false;
+        }
+      };
+    },
+  };
+}

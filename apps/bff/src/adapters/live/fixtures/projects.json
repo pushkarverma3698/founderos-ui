@@ -1,0 +1,16 @@
+[
+ {
+  "project": "lantern",
+  "code_repo": "example-org/lantern",
+  "base": "beta",
+  "tracker": "example-org/trackers/lantern.csv",
+  "paused": false
+ },
+ {
+  "project": "harbor",
+  "code_repo": "example-org/harbor",
+  "base": "main",
+  "tracker": "example-org/trackers/harbor.csv",
+  "paused": true
+ }
+]
