@@ -70,12 +70,12 @@
   transform-style: preserve-3d;
   transform: rotateX(-18deg) rotateY(0deg);
   animation: orb-spin 30s linear infinite;
-  opacity: 0.45;
-  transition: opacity var(--m-duration) var(--m-ease);
+  /* No opacity here: below 1 it flattens preserve-3d and the sphere spins as a flat card. Idle dims the lines instead. */
+  --dim: 1;
 }
 
-.orb:not([data-state="idle"]) .orb__sphere {
-  opacity: 1;
+.orb[data-state="idle"] .orb__sphere {
+  --dim: 0.45;
 }
 
 .orb[data-state="thinking"] .orb__sphere {
@@ -87,17 +87,18 @@
   position: absolute;
   border: 1px solid var(--orb);
   border-radius: 50%;
+  transition: opacity var(--m-duration) var(--m-ease);
 }
 
 .orb__mer {
   inset: 0;
-  opacity: 0.6;
+  opacity: calc(0.6 * var(--dim));
   transform: rotateY(calc(var(--i) * 22.5deg));
 }
 
 .orb__mer[data-solid="true"] {
   border-width: 2px;
-  opacity: 1;
+  opacity: var(--dim);
 }
 
 .orb__par {
@@ -106,7 +107,7 @@
   width: calc(var(--r) * 2 * var(--k));
   height: calc(var(--r) * 2 * var(--k));
   margin: calc(var(--r) * var(--k) * -1) 0 0 calc(var(--r) * var(--k) * -1);
-  opacity: 0.5;
+  opacity: calc(0.5 * var(--dim));
   transform: translateY(calc(var(--r) * var(--h) * -1)) rotateX(90deg);
 }
 

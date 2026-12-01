@@ -52,6 +52,22 @@ test("reduced motion stops every looping animation", async ({ page }) => {
   await expect.poll(looping).toBe(0);
 });
 
+test("the orb stays 3D in every state", async ({ page }) => {
+  await page.goto("/");
+  const orb = page.getByTestId("orb");
+  for (const state of ["idle", "listening", "thinking", "speaking"]) {
+    await orb.evaluate((el, s) => el.setAttribute("data-state", s), state);
+    // Opacity below 1, a filter or clipped overflow on a preserve-3d box flattens it, and the sphere spins as a flat card.
+    const flattened = await orb.evaluate((el) =>
+      [el, ...el.querySelectorAll("*")]
+        .map((node) => getComputedStyle(node))
+        .filter((cs) => cs.transformStyle === "preserve-3d")
+        .filter((cs) => cs.opacity !== "1" || cs.filter !== "none" || cs.overflow !== "visible").length,
+    );
+    expect(flattened, state).toBe(0);
+  }
+});
+
 test("BFF down shows the down state", async ({ page }) => {
   await page.route("**/api/health", (route) => route.abort());
   await page.route("**/api/metrics", (route) => route.abort());
