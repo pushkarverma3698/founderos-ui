@@ -1,6 +1,6 @@
 # FounderOS UI plan
 
-**Date:** 2026-12-01. **Status:** active. Tasks: `tracker list --project founderos-ui` (`founderos-tracker/ui.csv`).
+**Date:** 2026-12-01. **Status:** active. Tasks: `tracker list --project founderos-ui` (`founderos-tracker/ui.csv`). Visual design: `docs/design.md` (direction 4 · Voice, picked 2026-12-02).
 
 ## Why
 Every project routine already builds on its own. What still costs the founder time is reading and answering it, and today that all happens in one Telegram chat.
