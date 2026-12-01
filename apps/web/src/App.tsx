@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { HealthSchema } from "@founderos/contract";
+import { Metrics } from "./components/Metrics.js";
 import { LookSwitch } from "./looks/LookSwitch.js";
 import { useLook } from "./looks/useLook.js";
 import { Ask } from "./modes/ask/Ask.js";
@@ -25,6 +26,9 @@ export function App() {
   return (
     <>
       <BackdropHost tokens={tokens} />
+      <header className="topbar">
+        <Metrics />
+      </header>
       <nav className="nav-mode" aria-label="Mode">
         <a href="/" aria-current={asking ? undefined : "page"}>Home</a>
         <a href="/ask" data-testid="nav-ask" aria-current={asking ? "page" : undefined}>Ask</a>

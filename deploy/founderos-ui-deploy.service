@@ -1,0 +1,6 @@
+[Unit]
+Description=Deploy founderos-ui when origin/main moves
+
+[Service]
+Type=oneshot
+ExecStart=/opt/founderos-ui/deploy/deploy.sh
