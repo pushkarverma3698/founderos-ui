@@ -107,6 +107,23 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     };
   }
 
+  const listeners = new Set<(event: Event) => void>();
+  const seen = new Set<string>();
+  let primed = false;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  async function tick(): Promise<void> {
+    try {
+      for (const d of await waiting()) {
+        if (primed && !seen.has(d.id)) for (const l of listeners) l({ type: "decision.new", at: d.askedAt, decision: d });
+        seen.add(d.id);
+      }
+      primed = true;
+    } catch (err) {
+      // allow-failopen: the next poll retries; the feed just misses a beat
+      logOnce("poll", `decision poll: ${String(err)}`);
+    }
+  }
+
   return {
     getBrief,
     listDecisions,
@@ -133,25 +150,22 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     async createIdea(): Promise<IdeaCreated> {
       throw new NotImplementedError("ideas are not built for the live adapter yet");
     },
-    /** The tracker has no push: poll it and emit decisions that were not there before. */
+    /** The tracker has no push: one shared poll for every open client emits decisions that were not there before. */
     subscribe(listener: (event: Event) => void) {
-      const seen = new Set<string>();
-      let primed = false;
-      const tick = async (): Promise<void> => {
-        try {
-          for (const d of await waiting()) {
-            if (primed && !seen.has(d.id)) listener({ type: "decision.new", at: d.askedAt, decision: d });
-            seen.add(d.id);
-          }
-          primed = true;
-        } catch (err) {
-          // allow-failopen: the next poll retries; the feed just misses a beat
-          logOnce("poll", `decision poll: ${String(err)}`);
+      listeners.add(listener);
+      if (!timer) {
+        void tick();
+        timer = setInterval(() => void tick(), opts.pollMs ?? 30_000);
+      }
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0 && timer) {
+          clearInterval(timer);
+          timer = undefined;
+          seen.clear();
+          primed = false;
         }
       };
-      void tick();
-      const timer = setInterval(() => void tick(), opts.pollMs ?? 30_000);
-      return () => clearInterval(timer);
     },
   };
 }

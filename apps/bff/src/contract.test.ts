@@ -114,6 +114,36 @@ describe("live adapter", () => {
     expect(logged).toContain("systemctl");
   });
 
+  it("many clients share one poll; a new blocked row reaches each; the poll stops with the last client", async () => {
+    vi.useFakeTimers();
+    try {
+      const fake = createFakeExec();
+      let hideT7 = true;
+      const exec: typeof fake.exec = async (f, a) => {
+        const out = await fake.exec(f, a);
+        return hideT7 && f === "tracker" && a[0] === "needs" ? JSON.stringify((JSON.parse(out) as string[]).filter((l) => !l.startsWith("lantern T-7 "))) : out;
+      };
+      const adapter = createLiveAdapter({ exec, readText: async () => "", pollMs: 1_000 });
+      const a: string[] = [];
+      const b: string[] = [];
+      const offA = adapter.subscribe((e) => void (e.type === "decision.new" && a.push(e.decision.id)));
+      const offB = adapter.subscribe((e) => void (e.type === "decision.new" && b.push(e.decision.id)));
+      await vi.advanceTimersByTimeAsync(0);
+      const needsCalls = () => fake.calls.filter((c) => c[1] === "needs").length;
+      expect(needsCalls()).toBe(1);
+      hideT7 = false;
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(needsCalls()).toBe(2);
+      expect([a, b]).toEqual([["lantern:T-7"], ["lantern:T-7"]]);
+      offA();
+      offB();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(needsCalls()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("ideas are not implemented live: routes answer 501", async () => {
     const app = createApp(createLiveAdapter({ exec: createFakeExec().exec, readText: async () => "" }));
     expect((await app.request(...post("/api/ideas/preview", { text: "x" }))).status).toBe(501);
