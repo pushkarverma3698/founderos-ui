@@ -1,0 +1,28 @@
+import { defineConfig } from "@playwright/test";
+
+const bffPort = process.env.E2E_BFF_PORT ?? "8787";
+const webPort = process.env.E2E_WEB_PORT ?? "4173";
+
+export default defineConfig({
+  testDir: "e2e",
+  reporter: "list",
+  use: { baseURL: `http://localhost:${webPort}` },
+  projects: [
+    { name: "phone", use: { viewport: { width: 390, height: 844 } } },
+    { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
+  ],
+  webServer: [
+    {
+      command: "pnpm --filter @founderos/bff start",
+      url: `http://localhost:${bffPort}/api/health`,
+      env: { PORT: bffPort },
+      reuseExistingServer: false,
+    },
+    {
+      command: "pnpm --filter @founderos/web preview",
+      url: `http://localhost:${webPort}`,
+      env: { PORT: webPort, BFF_URL: `http://localhost:${bffPort}` },
+      reuseExistingServer: false,
+    },
+  ],
+});
