@@ -124,7 +124,7 @@ describe("file and decorator", () => {
     const before = await get();
     expect(before.waiting).toBeGreaterThan(0);
     expect(before.medianMs).toBeNull();
-    await app.request("/api/decisions/d-001/default", { method: "POST" });
+    expect((await app.request("/api/decisions/d-001/default", { method: "POST", headers: { "content-type": "application/json" } })).status).toBe(200);
     await vi.advanceTimersByTimeAsync(10_000);
     const after = await get();
     expect(after.waiting).toBe(before.waiting - 1);

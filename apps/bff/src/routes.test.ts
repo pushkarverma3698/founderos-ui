@@ -85,6 +85,16 @@ describe("ideas", () => {
     expect((await app.request(...post("/api/routines/kestrel/start"))).status).toBe(200);
     expect((await app.request(...post("/api/routines/nope/start"))).status).toBe(400);
   });
+  it("a cross-site form post (no JSON content type) is refused before it starts or files anything", async () => {
+    const app = setup();
+    const form = (path: string, type?: string): [string, RequestInit] => [path, { method: "POST", headers: type ? { "content-type": type } : {}, body: type ? "a=1" : undefined }];
+    for (const type of [undefined, "application/x-www-form-urlencoded", "text/plain", "multipart/form-data; boundary=x"]) {
+      expect((await app.request(...form("/api/routines/lantern/start", type))).status).toBe(415);
+      expect((await app.request(...form("/api/ideas", type))).status).toBe(415);
+    }
+    expect(RoutineStartSchema.parse(await (await app.request(...post("/api/routines/lantern/start"))).json()).state).toBe("started");
+    expect((await app.request("/api/health")).status).toBe(200);
+  });
 });
 
 describe("decision actions respond held", () => {
