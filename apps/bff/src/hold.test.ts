@@ -3,6 +3,7 @@ import { DecisionListSchema, DecisionActionResultSchema } from "@founderos/contr
 import { createMockAdapter } from "./adapters/mock.js";
 import type { Adapter } from "./adapters/types.js";
 import { createApp } from "./app.js";
+import { createDecisionService } from "./decisions.js";
 
 const post = (path: string, body?: unknown): [string, RequestInit] => [
   path,
@@ -81,5 +82,60 @@ describe("10 s hold and undo", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     const after = await (await app.request("/api/projects/lantern")).json();
     expect((after as { decisionsWaiting: number }).decisionsWaiting).toBe((before as { decisionsWaiting: number }).decisionsWaiting - 1);
+  });
+});
+
+describe("T-29: write in flight and missing default", () => {
+  const slowApp = (holdMs = 20, defaultText = "Hosted") => {
+    const mock = createMockAdapter();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const apply = vi.fn(async (id: string, a: Parameters<Adapter["applyDecision"]>[1]) => {
+      await gate;
+      return mock.applyDecision(id, a);
+    });
+    const adapter: Adapter = {
+      ...mock,
+      applyDecision: apply,
+      listDecisions: async () => (await mock.listDecisions()).map((d) => (d.id === "d-003" ? { ...d, default: defaultText } : d)),
+    };
+    return { app: createApp(adapter, createDecisionService(adapter, { holdMs })), apply, release };
+  };
+  const ok = (r: Response) => r.status;
+
+  it("a second answer while the write runs is 409 and the write runs once; undo is 409", async () => {
+    const { app, apply, release } = slowApp();
+    expect(ok(await app.request(...post("/api/decisions/d-001/answer", { text: "A" })))).toBe(200);
+    await new Promise((r) => setTimeout(r, 60));
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(ok(await app.request(...post("/api/decisions/d-001/answer", { text: "B" })))).toBe(409);
+    expect(ok(await app.request(...post("/api/decisions/d-001/undo")))).toBe(409);
+    release();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed write leaves the decision waiting and answerable again", async () => {
+    const mock = createMockAdapter();
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let fail = true;
+    const flaky: Adapter = { ...mock, applyDecision: async (id, a) => { if (fail) throw new Error("boom"); return mock.applyDecision(id, a); } };
+    const app = createApp(flaky, createDecisionService(flaky, { holdMs: 5 }));
+    await app.request(...post("/api/decisions/d-001/answer", { text: "A" }));
+    await new Promise((r) => setTimeout(r, 40));
+    fail = false;
+    expect(ok(await app.request(...post("/api/decisions/d-001/answer", { text: "A" })))).toBe(200);
+    err.mockRestore();
+  });
+
+  it.each(["", "none: ask the founder", "None"])("default on a card with default %j is 409 and nothing is held", async (def) => {
+    const { app, apply } = slowApp(5, def);
+    const res = await app.request(...post("/api/decisions/d-003/default"));
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toMatch(/no default/);
+    expect(ok(await app.request(...post("/api/decisions/d-003/undo")))).toBe(409);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(apply).not.toHaveBeenCalled();
+    expect(ok(await app.request(...post("/api/decisions/d-003/later")))).toBe(200);
   });
 });
