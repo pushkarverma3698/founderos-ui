@@ -1,0 +1,25 @@
+[Unit]
+Description=founderos-ui BFF and web (tailnet only, via tailscale serve :8443)
+After=network-online.target
+
+[Service]
+User=claude-agent
+Group=claude-agent
+WorkingDirectory=/opt/founderos-ui
+Environment=NODE_ENV=production
+Environment=ADAPTER=live
+Environment=HOST=127.0.0.1
+Environment=PORT=8790
+Environment=WEB_DIST=/opt/founderos-ui/web
+Environment=AUTH=tailscale
+# /opt/founderos-ui is root-owned; metrics.json lives where claude-agent can write.
+Environment=DATA_DIR=/var/lib/founderos-ui/data
+# ALLOWED_LOGINS (comma list of tailscale logins) comes from /etc/founderos-ui.env, not git. Empty denies everyone.
+EnvironmentFile=-/etc/founderos-ui.env
+ExecStart=/usr/bin/node /opt/founderos-ui/server.mjs
+Restart=on-failure
+RestartSec=3
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target
