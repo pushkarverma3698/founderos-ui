@@ -1,0 +1,26 @@
+{
+  "name": "founderos-ui",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.0.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "tsc --noEmit && eslint .",
+    "test": "vitest run",
+    "build": "pnpm -r --if-present build",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.17.0",
+    "@playwright/test": "1.49.1",
+    "@types/node": "22.10.2",
+    "esbuild": "0.24.2",
+    "eslint": "9.17.0",
+    "tsx": "4.19.2",
+    "typescript": "5.7.2",
+    "typescript-eslint": "8.18.2",
+    "vitest": "2.1.8"
+  }
+}
