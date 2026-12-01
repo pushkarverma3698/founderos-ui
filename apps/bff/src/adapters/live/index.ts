@@ -1,14 +1,15 @@
-import type { Brief, BriefLine, Decision, Event, IdeaCreated, IdeaPreview, Project, Run } from "@founderos/contract";
-import { NotImplementedError, type Adapter, type DecisionAction } from "../types.js";
+import { IdeaTypeSchema, type Brief, type BriefLine, type Decision, type Event, type IdeaCreated, type IdeaDraft, type IdeaPreview, type Project, type RoutineStart, type Run } from "@founderos/contract";
+import { draftIdea, notesFor } from "../../ideas/classify.js";
+import { InvalidInputError, type Adapter, type DecisionAction } from "../types.js";
 import { hasDefault, parseDecisionId, toDecision } from "./decisions.js";
 import { createLogOnce, realExec, type Exec, type LogOnce } from "./exec.js";
 import { createGithub } from "./github.js";
-import { createRoutines, type ReadText } from "./routines.js";
+import { createRoutines, UNIT_NAME_RE, type ReadText } from "./routines.js";
 import { createTracker } from "./tracker.js";
 
 export type LiveOptions = { exec?: Exec; readText?: ReadText; now?: () => number; pollMs?: number; logOnce?: LogOnce };
 
-/** Adapter over the real tracker, `gh api` and systemd. Writes only `tracker unblock`. Ideas are not built yet. */
+/** Adapter over the real tracker, `gh api` and systemd. Writes only `tracker unblock`, `tracker add` and the one narrow `sudo systemctl start`. */
 export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
   const exec = opts.exec ?? realExec;
   const now = opts.now ?? Date.now;
@@ -43,6 +44,12 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     const state = await github.ciState(repo, base);
     ciCache.set(repo, { at: now(), state });
     return state;
+  }
+
+  /** A project name reaches argv or a unit name only if it is well formed and the tracker lists it. */
+  async function knownProject(id: string): Promise<void> {
+    if (!UNIT_NAME_RE.test(id)) throw new InvalidInputError(`bad project name ${JSON.stringify(id)}`);
+    if (!(await tracker.projects()).some((p) => p.project === id)) throw new InvalidInputError(`unknown project ${id}`);
   }
 
   async function listProjects(): Promise<Project[]> {
@@ -144,11 +151,25 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
       }
       applied.set(id, { ...d, status: "done" });
     },
-    async previewIdea(): Promise<IdeaPreview> {
-      throw new NotImplementedError("ideas are not built for the live adapter yet");
+    async previewIdea(text: string): Promise<IdeaPreview> {
+      const names = (await tracker.projects()).map((p) => p.project);
+      const { projectId, matched, type, card } = draftIdea(text, names.map((id) => ({ id, name: id })));
+      return { projectId, matched, type, card, projects: names };
     },
-    async createIdea(): Promise<IdeaCreated> {
-      throw new NotImplementedError("ideas are not built for the live adapter yet");
+    async createIdea(draft: IdeaDraft): Promise<IdeaCreated> {
+      await knownProject(draft.projectId);
+      const type = IdeaTypeSchema.parse(draft.type);
+      const title = draft.card.title.replace(/\s+/g, " ").trim();
+      if (!title) throw new InvalidInputError("the card needs a title");
+      const made = await tracker.add(draft.projectId, type, notesFor(draft.card), title);
+      return { ...made, projectId: draft.projectId };
+    },
+    async startRoutine(projectId: string): Promise<RoutineStart> {
+      await knownProject(projectId);
+      const watchUrl = `/watch?project=${projectId}`;
+      if (await routines.isRunning(projectId)) return { projectId, state: "already-running", watchUrl };
+      await routines.start(projectId);
+      return { projectId, state: "started", watchUrl };
     },
     /** The tracker has no push: one shared poll for every open client emits decisions that were not there before. */
     subscribe(listener: (event: Event) => void) {

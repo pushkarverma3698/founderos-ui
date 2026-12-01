@@ -13,7 +13,7 @@ function parseJson(text: string): unknown[] {
   return v;
 }
 
-/** Thin wrapper over the `tracker` CLI. Reads are JSON; the only write is `unblock`. */
+/** Thin wrapper over the `tracker` CLI. Reads are JSON; writes are `unblock` and `add`. */
 export function createTracker(exec: Exec) {
   return {
     /** `tracker needs --json` is a list of "<project> T-n | age | title | blocker | default" lines. Only the first two fields are used. */
@@ -38,6 +38,14 @@ export function createTracker(exec: Exec) {
         }
       }
       return out;
+    },
+    /** `tracker add` prints "added T-n: <title>" then the tracker file's URL. `--notes=` and `--` keep text that starts with "-" from being read as flags. */
+    async add(project: string, type: string, notes: string, title: string): Promise<{ cardId: string; url?: string }> {
+      const out = await exec("tracker", ["add", "--project", project, "--type", type, `--notes=${notes}`, "--", title]);
+      const id = /^added (T-\d+):/m.exec(out)?.[1];
+      if (!id) throw new Error(`tracker add: could not read the new id from: ${out.slice(0, 200)}`);
+      const url = out.split("\n").map((l) => l.trim()).find((l) => /^https:\/\//.test(l));
+      return { cardId: id, ...(url ? { url } : {}) };
     },
     async unblock(project: string, task: string, how: { note: string } | { takeDefault: true }): Promise<void> {
       if (!TASK_RE.test(task)) throw new Error(`bad task id ${task}`);
