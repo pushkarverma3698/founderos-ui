@@ -1,0 +1,43 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { EventSchema } from "@founderos/contract";
+import type { Event } from "@founderos/contract";
+import { createMockAdapter } from "./adapters/mock.js";
+import { createApp } from "./app.js";
+
+afterEach(() => vi.useRealTimers());
+
+describe("mock event stream", () => {
+  it("emits a run start, a merge and a new decision on a steady beat", async () => {
+    vi.useFakeTimers();
+    const adapter = createMockAdapter({ eventEveryMs: 3000 });
+    const seen: Event[] = [];
+    const stop = adapter.subscribe((e) => seen.push(EventSchema.parse(e)));
+    await vi.advanceTimersByTimeAsync(9_000);
+    stop();
+    expect(seen.map((e) => e.type)).toEqual(["run.started", "merge", "decision.new"]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(seen).toHaveLength(3);
+    const decisions = await adapter.listDecisions();
+    expect(decisions.some((d) => d.id.startsWith("d-live-"))).toBe(true);
+  });
+
+  it("GET /api/events streams SSE frames that parse as Events", async () => {
+    let listener: ((e: Event) => void) | undefined;
+    const mock = createMockAdapter();
+    const app = createApp({ ...mock, subscribe: (l) => ((listener = l), () => (listener = undefined)) });
+    const res = await app.request("/api/events");
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    const reader = res.body?.getReader();
+    if (!reader) throw new Error("no body");
+    await vi.waitFor(() => expect(listener).toBeDefined());
+    const [decision] = await mock.listDecisions();
+    if (!decision) throw new Error("no decisions");
+    listener?.({ type: "decision.new", at: new Date().toISOString(), decision });
+    const text = new TextDecoder();
+    let buf = "";
+    while (!buf.includes("event: decision.new")) buf += text.decode((await reader.read()).value, { stream: true });
+    const data = buf.split("\n").find((l, i, a) => a[i - 1]?.startsWith("event: decision.new") && l.startsWith("data: "));
+    expect(EventSchema.parse(JSON.parse((data ?? "").slice(6))).type).toBe("decision.new");
+    await reader.cancel();
+  });
+});
