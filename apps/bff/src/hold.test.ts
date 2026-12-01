@@ -47,6 +47,17 @@ describe("10 s hold and undo", () => {
     expect((await app.request(...post("/api/decisions/d-001/undo"))).status).toBe(409);
   });
 
+  it("a double tap holds one action: the second is refused and undo cancels it all", async () => {
+    const [first, second] = await Promise.all([
+      app.request(...post("/api/decisions/d-001/default")),
+      app.request(...post("/api/decisions/d-001/default")),
+    ]);
+    expect([first.status, second.status].sort()).toEqual([200, 409]);
+    expect((await app.request(...post("/api/decisions/d-001/undo"))).status).toBe(200);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(apply).not.toHaveBeenCalled();
+  });
+
   it("/undo after the window closes is refused", async () => {
     await app.request(...post("/api/decisions/d-001/default"));
     await vi.advanceTimersByTimeAsync(10_000);

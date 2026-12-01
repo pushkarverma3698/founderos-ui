@@ -47,6 +47,8 @@ export function createDecisionService(adapter: Adapter, opts: { holdMs?: number;
     const d = (await list()).find((x) => x.id === id);
     if (!d) return { ok: false, status: 404, error: "no such decision" };
     if (d.status !== "waiting") return { ok: false, status: 409, error: `decision is ${d.status}` };
+    // Re-check after the await: a double tap runs two act() calls through list() before either holds.
+    if (held.has(id)) return { ok: false, status: 409, error: "decision is pending" };
     const commitAt = now() + holdMs;
     const entry: Held = { action, commitAt, timer: setTimeout(() => void commit(id, entry), holdMs) };
     held.set(id, entry);
