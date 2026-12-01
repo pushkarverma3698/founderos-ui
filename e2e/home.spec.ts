@@ -44,3 +44,8 @@ test("no WebGL renders the 2D fallback", async ({ page }) => {
   await expect(page.getByTestId("backdrop-fallback")).toBeVisible();
   await expect(page.getByTestId("backdrop-webgl")).toHaveCount(0);
 });
+
+test("header shows decisions waiting and median time", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("metrics")).toHaveText(/^\d+ waiting, median (–|<1m|\d+[dhm]( \d+[hm])?)$/);
+});
