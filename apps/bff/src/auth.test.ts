@@ -41,5 +41,6 @@ describe("static web", () => {
     expect((await app.request("/api/nope")).status).toBe(404);
     expect((await app.request("/api/health")).status).toBe(200);
     expect((await app.request("/..%2f..%2fetc/passwd")).status).toBe(404);
+    expect((await app.request("/%E0%A4%A")).status).toBe(404);
   });
 });

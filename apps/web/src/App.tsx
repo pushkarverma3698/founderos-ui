@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { HealthSchema } from "@founderos/contract";
+import { Metrics } from "./components/Metrics.js";
 import { LookSwitch } from "./looks/LookSwitch.js";
 import { useLook } from "./looks/useLook.js";
 import { BackdropHost } from "./scene/BackdropHost.js";
@@ -23,6 +24,9 @@ export function App() {
   return (
     <>
       <BackdropHost tokens={tokens} />
+      <header className="topbar">
+        <Metrics />
+      </header>
       <main className="stage">
         <section className="card" data-status={status}>
           <p className="card__eyebrow">

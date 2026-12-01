@@ -18,7 +18,9 @@ export function mountStatic(app: Hono, dir: string): void {
   app.get("*", async (c) => {
     const path = c.req.path;
     if (path === "/api" || path.startsWith("/api/")) return c.notFound();
-    let file = normalize(join(root, decodeURIComponent(path)));
+    let decoded: string;
+    try { decoded = decodeURIComponent(path); } catch { return c.notFound(); } // allow-failopen: a malformed %-escape names no file
+    let file = normalize(join(root, decoded));
     if (file !== root && !file.startsWith(root + sep)) return c.notFound();
     if (!(await isFile(file))) {
       if (extname(path)) return c.notFound();
