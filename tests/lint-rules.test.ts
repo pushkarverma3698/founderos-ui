@@ -23,4 +23,9 @@ describe("lint guards", () => {
     const code = Array.from({ length: 401 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n";
     expect(await ruleIds(code, "apps/bff/src/big.ts")).toContain("max-lines");
   });
+
+  it("fails on a double cast through unknown", async () => {
+    const ids = await ruleIds("const x = 1;\nexport const y = x as unknown as string;\n", "apps/bff/src/cast.ts");
+    expect(ids).toContain("no-restricted-syntax");
+  });
 });
