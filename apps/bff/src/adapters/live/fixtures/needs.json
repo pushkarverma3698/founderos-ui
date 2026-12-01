@@ -1,0 +1,6 @@
+[
+ "lantern T-4 | 2d | Pick a hosting plan | needs founder: Which hosting plan should it use, and what is the most it may cost each month? | default: Hosted plan",
+ "lantern T-7 | 1d | Announce the beta | needs founder: May the agent email the beta list from the shared address? | no default",
+ "harbor T-2 | 3d | Retire the old export | needs founder: May the agent delete the old export table? | default: none: keep it (taken 48h after it was asked)",
+ "harbor | tracker could not be read: invented outage"
+]

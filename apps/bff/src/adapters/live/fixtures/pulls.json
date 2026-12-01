@@ -1,0 +1,23 @@
+[
+ {
+  "number": 12,
+  "title": "Add the invented widget",
+  "html_url": "https://example.invalid/example-org/lantern/pull/12",
+  "merged_at": "2026-11-30T06:40:00Z",
+  "state": "closed"
+ },
+ {
+  "number": 11,
+  "title": "Closed without merging",
+  "html_url": "https://example.invalid/example-org/lantern/pull/11",
+  "merged_at": null,
+  "state": "closed"
+ },
+ {
+  "number": 3,
+  "title": "Older merged change",
+  "html_url": "https://example.invalid/example-org/lantern/pull/3",
+  "merged_at": "2026-11-01T06:40:00Z",
+  "state": "closed"
+ }
+]

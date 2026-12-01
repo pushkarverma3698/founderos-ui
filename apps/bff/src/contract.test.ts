@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  BriefSchema,
+  DecisionActionResultSchema,
+  DecisionListSchema,
+  ProjectListSchema,
+  ProjectSchema,
+  RunListSchema,
+} from "@founderos/contract";
+import { createLiveAdapter } from "./adapters/live/index.js";
+import { createFakeExec } from "./adapters/live/fake-exec.js";
+import { createMockAdapter } from "./adapters/mock.js";
+import type { Adapter } from "./adapters/types.js";
+import { createApp } from "./app.js";
+
+const post = (path: string, body?: unknown): [string, RequestInit] => [
+  path,
+  { method: "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) },
+];
+
+const setups: [string, () => Adapter][] = [
+  ["mock", () => createMockAdapter()],
+  ["live on fixtures", () => createLiveAdapter({ exec: createFakeExec().exec, readText: async () => "", now: () => Date.parse("2026-12-01T00:00:00Z") })],
+];
+
+describe.each(setups)("one contract: %s", (_name, make) => {
+  let apply: ReturnType<typeof vi.fn>;
+  let app: ReturnType<typeof createApp>;
+  const waiting = async () => DecisionListSchema.parse(await (await app.request("/api/decisions")).json()).decisions.filter((d) => d.status === "waiting");
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const adapter = make();
+    apply = vi.fn(adapter.applyDecision);
+    app = createApp({ ...adapter, applyDecision: apply });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("read routes parse against the contract", async () => {
+    const since = new Date(Date.now() - 365 * 86_400_000).toISOString();
+    expect(BriefSchema.parse(await (await app.request(`/api/brief?since=${encodeURIComponent(since)}`)).json()).projects.length).toBeGreaterThan(0);
+    const { projects } = ProjectListSchema.parse(await (await app.request("/api/projects")).json());
+    const first = projects[0];
+    if (!first) throw new Error("no projects");
+    expect(ProjectSchema.parse(await (await app.request(`/api/projects/${first.id}`)).json()).id).toBe(first.id);
+    expect((await app.request("/api/projects/nope")).status).toBe(404);
+    expect(RunListSchema.parse(await (await app.request("/api/runs")).json()).runs.some((r) => r.prs.length > 0)).toBe(true);
+    expect((await waiting()).length).toBeGreaterThan(1);
+  });
+
+  it("answer, default, later: held first, adapter sees it only after 10 s, undo cancels", async () => {
+    const [a, b, c] = await waiting();
+    if (!a || !b || !c) throw new Error("need three waiting decisions");
+    const held = await app.request(...post(`/api/decisions/${a.id}/answer`, { text: "Hosted, 20 a month" }));
+    expect(DecisionActionResultSchema.parse(await held.json())).toMatchObject({ id: a.id, action: "answer", state: "held" });
+    expect((await app.request(...post(`/api/decisions/${a.id}/default`))).status).toBe(409);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(apply).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(apply).toHaveBeenCalledWith(a.id, { kind: "answer", text: "Hosted, 20 a month" });
+    expect((await waiting()).some((d) => d.id === a.id)).toBe(false);
+
+    await app.request(...post(`/api/decisions/${b.id}/default`));
+    expect((await app.request(...post(`/api/decisions/${b.id}/undo`))).status).toBe(200);
+    await app.request(...post(`/api/decisions/${c.id}/later`));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect((await app.request(...post("/api/decisions/nope/default"))).status).toBe(404);
+  });
+});
+
+describe("live adapter", () => {
+  it("answer and default become tracker unblock argument arrays; ids round-trip to project and T-n", async () => {
+    const fake = createFakeExec();
+    const adapter = createLiveAdapter({ exec: fake.exec, readText: async () => "" });
+    expect((await adapter.listDecisions()).map((d) => d.id)).toEqual(["harbor:T-2", "lantern:T-4", "lantern:T-7"]);
+    await adapter.applyDecision("lantern:T-7", { kind: "answer", text: "--take-default; echo hi" });
+    await adapter.applyDecision("lantern:T-4", { kind: "default" });
+    expect(fake.writes).toEqual([
+      ["tracker", "unblock", "T-7", "--project", "lantern", "--note=--take-default; echo hi"],
+      ["tracker", "unblock", "T-4", "--project", "lantern", "--take-default"],
+    ]);
+    expect((await adapter.listDecisions()).filter((d) => d.status === "done").map((d) => d.id)).toEqual(["lantern:T-7", "lantern:T-4"]);
+    await expect(adapter.applyDecision("harbor:T-2", { kind: "default" })).rejects.toThrow(/no default/);
+    await expect(adapter.applyDecision("lantern:T-99", { kind: "default" })).rejects.toThrow(/no waiting/);
+    expect(fake.writes).toHaveLength(2);
+  });
+
+  it("maps fixture rows: question, default, reversible, reason, CI, merged PRs in the run window", async () => {
+    const fake = createFakeExec();
+    const adapter = createLiveAdapter({ exec: fake.exec, readText: async () => '{"ts":"2026-11-30T13:00:00Z","repo":"lantern"}\nnot json\n' });
+    const t4 = (await adapter.listDecisions()).find((d) => d.id === "lantern:T-4");
+    expect(t4).toMatchObject({ default: "Hosted plan", reversible: true, reason: "money", status: "waiting", askedAt: "2026-11-29T08:15:00.000Z" });
+    expect(t4?.question.startsWith("needs founder")).toBe(false);
+    const projects = await adapter.listProjects();
+    expect(projects.map((p) => [p.id, p.ciState, p.decisionsWaiting])).toEqual([["lantern", "green", 2], ["harbor", "red", 1]]);
+    expect(projects[0]?.lastRunAt).toBe("2026-11-30T13:00:00.000Z");
+    const runs = await adapter.listRuns();
+    expect(runs.map((r) => [r.projectId, r.state, r.prs.map((p) => p.number)])).toEqual([["lantern", "ok", [12]], ["harbor", "failed", []]]);
+    expect(fake.writes).toEqual([]);
+  });
+
+  it("without systemctl or the notify log (a Mac): runs are [], it logs once, no throw", async () => {
+    const fake = createFakeExec();
+    const logged: string[] = [];
+    const adapter = createLiveAdapter({
+      exec: (f, a) => (f === "systemctl" ? Promise.reject(new Error("spawn systemctl ENOENT")) : fake.exec(f, a)),
+      readText: () => Promise.reject(new Error("no log")),
+      logOnce: (key) => void logged.push(key),
+    });
+    expect(await adapter.listRuns()).toEqual([]);
+    expect(await adapter.listRuns()).toEqual([]);
+    expect((await adapter.listProjects()).length).toBe(2);
+    expect(logged).toContain("systemctl");
+  });
+
+  it("ideas are not implemented live: routes answer 501", async () => {
+    const app = createApp(createLiveAdapter({ exec: createFakeExec().exec, readText: async () => "" }));
+    expect((await app.request(...post("/api/ideas/preview", { text: "x" }))).status).toBe(501);
+    expect((await app.request(...post("/api/ideas", { text: "x" }))).status).toBe(501);
+  });
+});

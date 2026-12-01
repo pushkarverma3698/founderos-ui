@@ -16,3 +16,6 @@ export interface Adapter {
   /** Returns the unsubscribe function. */
   subscribe(listener: (event: Event) => void): () => void;
 }
+
+/** Thrown by an adapter for a feature it does not have; routes answer 501. */
+export class NotImplementedError extends Error {}
