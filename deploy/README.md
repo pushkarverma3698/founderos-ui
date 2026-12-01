@@ -1,0 +1,34 @@
+# Deploy founderos-ui to the VPS
+
+Reachable only on the tailnet at `https://<vps-tailnet-name>:8443` (Tailscale Serve, not Funnel). The public `/apply` path on 443 is not touched.
+
+## Install (as root, on the VPS)
+```bash
+gh repo clone pushkarverma3698/founderos-ui /tmp/fui && sudo /tmp/fui/deploy/install.sh
+sudoedit /etc/founderos-ui.env      # ALLOWED_LOGINS=alice@example.com,bob@example.com
+sudo systemctl restart founderos-ui
+```
+Empty `ALLOWED_LOGINS` denies everyone (403). The BFF (`ADAPTER=live`, `AUTH=tailscale`) listens on 127.0.0.1:8790 as `claude-agent` with `MemoryMax=256M`, and serves the web build and `/api` on that one port.
+
+## How it updates
+`founderos-ui-deploy.timer` runs every 5 min. When `origin/main` moved, it fetches, installs and builds in `/var/lib/founderos-ui/src` as `claude-agent` (its `gh` auth reads the private repo). Root then copies `server.mjs` and `web/` to `/opt/founderos-ui` and restarts the service. No SSH key or GitHub secret.
+
+## Check
+```bash
+systemctl status founderos-ui founderos-ui-deploy.timer
+journalctl -u founderos-ui-deploy -n 20
+cat /opt/founderos-ui/.deployed                      # deployed commit
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8790/api/health   # 403: no login header
+curl -s -H 'Tailscale-User-Login: alice@example.com' http://127.0.0.1:8790/api/health
+tailscale serve status                               # 8443 tailnet only, /apply still Funnel
+curl -s https://<vps-tailnet-name>:8443/api/health   # from a tailnet device
+```
+
+## Uninstall
+```bash
+sudo tailscale serve --https=8443 off
+sudo systemctl disable --now founderos-ui-deploy.timer founderos-ui.service
+sudo rm /etc/systemd/system/founderos-ui.service /etc/systemd/system/founderos-ui-deploy.service /etc/systemd/system/founderos-ui-deploy.timer
+sudo systemctl daemon-reload
+sudo trash /opt/founderos-ui /var/lib/founderos-ui /etc/founderos-ui.env   # or delete each path by hand
+```
