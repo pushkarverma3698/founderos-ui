@@ -1,11 +1,12 @@
 import type { Decision, DecisionActionResult } from "@founderos/contract";
+import { hasDefault } from "./decision-default.js";
 import type { Adapter, DecisionAction } from "./adapters/types.js";
 
 export const HOLD_MS = 10_000;
 export const SNOOZE_MS = 4 * 60 * 60_000;
 
 type HeldAction = DecisionAction | { kind: "later" };
-type Held = { action: HeldAction; timer: ReturnType<typeof setTimeout>; commitAt: number };
+type Held = { action: HeldAction; timer: ReturnType<typeof setTimeout>; commitAt: number; writing?: boolean };
 export type ActionOutcome =
   | { ok: true; result: DecisionActionResult }
   | { ok: false; status: 404 | 409; error: string };
@@ -33,20 +34,26 @@ export function createDecisionService(adapter: Adapter, opts: { holdMs?: number;
   }
 
   async function commit(id: string, h: Held): Promise<void> {
-    held.delete(id);
+    // Keep the hold while the write runs: the row still reads waiting, and a second action must get 409.
+    h.writing = true;
     try {
       if (h.action.kind === "later") snoozedUntil.set(id, now() + snoozeMs);
       else await adapter.applyDecision(id, h.action);
     } catch (err) {
       // allow-failopen: a failed write leaves the decision waiting, so it shows up again; logging is all that is left to do
       console.error(`decision ${id}: ${String(err)}`);
+    } finally {
+      held.delete(id);
     }
   }
 
   async function act(id: string, action: HeldAction): Promise<ActionOutcome> {
+    // Before the await too: a write may settle while list() is out, and its stale row would still read waiting.
+    if (held.has(id)) return { ok: false, status: 409, error: "decision is pending" };
     const d = (await list()).find((x) => x.id === id);
     if (!d) return { ok: false, status: 404, error: "no such decision" };
     if (d.status !== "waiting") return { ok: false, status: 409, error: `decision is ${d.status}` };
+    if (action.kind === "default" && !hasDefault(d)) return { ok: false, status: 409, error: "decision has no default to take" };
     // Re-check after the await: a double tap runs two act() calls through list() before either holds.
     if (held.has(id)) return { ok: false, status: 409, error: "decision is pending" };
     const commitAt = now() + holdMs;
@@ -58,6 +65,7 @@ export function createDecisionService(adapter: Adapter, opts: { holdMs?: number;
   function undo(id: string): ActionOutcome {
     const h = held.get(id);
     if (!h) return { ok: false, status: 409, error: "nothing held for this decision" };
+    if (h.writing) return { ok: false, status: 409, error: "already being written, too late to undo" };
     clearTimeout(h.timer);
     held.delete(id);
     return { ok: true, result: { id, action: "undo", state: "cancelled" } };

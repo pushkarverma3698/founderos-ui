@@ -1,7 +1,8 @@
 import { IdeaTypeSchema, type Brief, type BriefLine, type Decision, type Event, type IdeaCreated, type IdeaDraft, type IdeaPreview, type Project, type RoutineStart, type Run } from "@founderos/contract";
 import { draftIdea, notesFor } from "../../ideas/classify.js";
 import { InvalidInputError, type Adapter, type DecisionAction } from "../types.js";
-import { hasDefault, parseDecisionId, toDecision } from "./decisions.js";
+import { hasDefault } from "../../decision-default.js";
+import { parseDecisionId, toDecision } from "./decisions.js";
 import { createLogOnce, realExec, type Exec, type LogOnce } from "./exec.js";
 import { createGithub } from "./github.js";
 import { createRoutines, UNIT_NAME_RE, type ReadText } from "./routines.js";
