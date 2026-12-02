@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
 import { createMockAdapter } from "../adapters/mock.js";
-import { createClaudeAsk, FAILED, STARTED, TOO_SLOW, type Launch } from "./claude.js";
+import type { Exec } from "../adapters/live/exec.js";
+import { createClaudeAsk, FAILED, STARTED, TOO_SLOW, type Launch, type Notify } from "./claude.js";
 import { ALLOWED_TOOLS, buildPrompt, claudeArgs, DISALLOWED_TOOLS } from "./flags.js";
 import { limitSentences, parseEnvelope } from "./reply.js";
 
@@ -44,10 +45,10 @@ describe("reply parsing", () => {
 });
 
 describe("createClaudeAsk", () => {
-  const notify = vi.fn(async (_text: string) => {});
+  const notify = vi.fn<Notify>(async () => {});
   const launch = vi.fn<Launch>();
   it("answers through exec with a 60 s timeout", async () => {
-    const exec = vi.fn(async (_f: string, _a: readonly string[], _o?: { timeoutMs?: number }) => envelope({ say: "All green." }));
+    const exec = vi.fn<Exec>(async () => envelope({ say: "All green." }));
     const out = await createClaudeAsk({ exec, launch, notify })({ text: "status?", history: [] });
     expect(out).toEqual({ say: "All green." });
     expect(exec.mock.calls[0]?.[2]).toEqual({ timeoutMs: 60_000 });
