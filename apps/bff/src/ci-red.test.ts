@@ -24,7 +24,8 @@ describe("ci.red from branch runs", () => {
       await vi.advanceTimersByTimeAsync(POLL * 3);
       const red = events.filter((e) => e.type === "ci.red");
       expect(red).toHaveLength(1); // 9003 only; 9002 green, 9001 before start, 9000 cancelled; later polls repeat it
-      expect(red[0]).toMatchObject({ projectId: "lantern", runId: 9003, pr: { title: "CI on beta", url: "https://github.com/example-org/lantern/actions/runs/9003" } });
+      expect(red[0]).toMatchObject({ projectId: "lantern", runId: 9003, run: { title: "CI on beta", url: "https://github.com/example-org/lantern/actions/runs/9003" } });
+      expect(red[0]).not.toHaveProperty("pr");
       stop();
     } finally {
       vi.useRealTimers();
