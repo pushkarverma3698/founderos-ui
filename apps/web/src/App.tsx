@@ -4,6 +4,7 @@ import { Header, type BffStatus } from "./components/Header.js";
 import { Home } from "./components/Home.js";
 import { useMetrics } from "./components/useMetrics.js";
 import { Ask } from "./modes/ask/Ask.js";
+import { Brief } from "./modes/brief/Brief.js";
 import "./styles.css";
 
 export function App() {
@@ -23,7 +24,7 @@ export function App() {
   return (
     <div className="shell">
       <Header waiting={metrics ? metrics.waiting : null} status={status} asking={asking} />
-      {asking ? <Ask /> : <Home metrics={metrics} status={status} />}
+      {asking ? <Ask /> : window.location.pathname === "/brief" ? <Brief /> : <Home metrics={metrics} status={status} />}
     </div>
   );
 }
