@@ -7,7 +7,7 @@ This repo holds the founder's one app for every project routine. It has four mod
 
 ## Layout
 ```
-apps/web/          Vite + React + TS PWA (three, @react-three/fiber, drei)
+apps/web/          Vite + React + TS PWA (Voice look, CSS 3D orb)
 apps/bff/          Node 22 + TS + Hono: tokens, adapters, HTTP + SSE
 packages/contract/ zod schemas + types; the only thing web imports from outside itself
 ```

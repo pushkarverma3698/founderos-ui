@@ -3,6 +3,7 @@ import { hasDefault } from "./decision-default.js";
 import type { Adapter, DecisionAction } from "./adapters/types.js";
 
 export const HOLD_MS = 10_000;
+const MAX_REPLAYS = 1000;
 export const SNOOZE_MS = 4 * 60 * 60_000;
 
 type HeldAction = DecisionAction | { kind: "later" };
@@ -21,6 +22,8 @@ export function createDecisionService(adapter: Adapter, opts: { holdMs?: number;
   const now = opts.now ?? Date.now;
   const held = new Map<string, Held>();
   const snoozedUntil = new Map<string, number>();
+  // Idempotency-Key replays: the first outcome per (decision, key). Bounded, oldest out first.
+  const replays = new Map<string, Promise<ActionOutcome>>();
 
   async function list(): Promise<Decision[]> {
     return (await adapter.listDecisions()).map((d): Decision => {
@@ -47,7 +50,19 @@ export function createDecisionService(adapter: Adapter, opts: { holdMs?: number;
     }
   }
 
-  async function act(id: string, action: HeldAction): Promise<ActionOutcome> {
+  /** Runs an action once per Idempotency-Key. A retry (the phone resent it after a tunnel) gets the first outcome and writes nothing. */
+  function act(id: string, action: HeldAction, key?: string): Promise<ActionOutcome> {
+    if (!key) return run(id, action);
+    const slot = `${id}\u0000${key}`;
+    const seen = replays.get(slot);
+    if (seen) return seen;
+    const first = run(id, action);
+    replays.set(slot, first);
+    if (replays.size > MAX_REPLAYS) replays.delete(replays.keys().next().value as string);
+    return first;
+  }
+
+  async function run(id: string, action: HeldAction): Promise<ActionOutcome> {
     // Before the await too: a write may settle while list() is out, and its stale row would still read waiting.
     if (held.has(id)) return { ok: false, status: 409, error: "decision is pending" };
     const d = (await list()).find((x) => x.id === id);

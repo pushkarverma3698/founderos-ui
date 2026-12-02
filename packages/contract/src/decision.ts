@@ -6,6 +6,10 @@ export type DecisionReason = z.infer<typeof DecisionReasonSchema>;
 export const DecisionStatusSchema = z.enum(["waiting", "pending", "done", "snoozed"]);
 export type DecisionStatus = z.infer<typeof DecisionStatusSchema>;
 
+/** Where a decision comes from: a tracker row, a PR pr-automerge keeps refusing, or a login about to expire. */
+export const DecisionKindSchema = z.enum(["tracker", "stuck-pr", "login"]);
+export type DecisionKind = z.infer<typeof DecisionKindSchema>;
+
 export const DecisionSchema = z.object({
   id: z.string(),
   projectId: z.string(),
@@ -18,6 +22,10 @@ export const DecisionSchema = z.object({
   askedAt: z.string().datetime(),
   status: DecisionStatusSchema,
   snoozedUntil: z.string().datetime().optional(),
+  /** Absent means a tracker row. */
+  kind: DecisionKindSchema.optional(),
+  /** Where to look: the PR for a stuck-PR item. */
+  url: z.string().url().optional(),
 });
 export type Decision = z.infer<typeof DecisionSchema>;
 

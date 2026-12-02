@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FounderOS</string>
+    <string name="reply_label">Answer</string>
+    <string name="mark_read_label">Mark as read</string>
+    <string name="channel_decisions">Decisions</string>
+    <string name="channel_service">Connection</string>
+    <string name="service_running">Listening for decisions</string>
+    <string name="settings_hint">BFF address</string>
+    <string name="settings_save">Save and open</string>
+    <string name="car_none">Pick your car</string>
+    <string name="car_picked">Car: %1$s</string>
+    <string name="car_pick_title">Which Bluetooth device is your car?</string>
+    <string name="car_no_devices">No paired devices. Pair the car in Android settings first.</string>
+    <string name="brief_on_connect">Read the Brief when my car connects</string>
+</resources>

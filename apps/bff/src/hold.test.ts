@@ -61,6 +61,12 @@ describe("10 s hold and undo", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
+  it("a write without a JSON content type is refused (415), so the car must send one even for undo", async () => {
+    await app.request(...post("/api/decisions/d-001/default"));
+    expect((await app.request("/api/decisions/d-001/undo", { method: "POST" })).status).toBe(415);
+    expect((await app.request(...post("/api/decisions/d-001/undo", {}))).status).toBe(200);
+  });
+
   it("/undo after the window closes is refused", async () => {
     await app.request(...post("/api/decisions/d-001/default"));
     await vi.advanceTimersByTimeAsync(10_000);

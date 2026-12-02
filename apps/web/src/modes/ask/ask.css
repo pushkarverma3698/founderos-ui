@@ -5,9 +5,7 @@
 }
 
 .ask__label {
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 14px;
   color: var(--c-text-muted);
 }
 
@@ -58,16 +56,16 @@
 }
 
 .nav-mode {
-  position: fixed;
-  top: 12px;
-  right: 12px;
-  z-index: 5;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .nav-mode a {
-  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
   border-radius: var(--r-pill);
   border: 1px solid var(--c-surface-border);
   color: var(--c-text);
@@ -83,3 +81,6 @@
   align-items: start;
   padding-top: 56px;
 }
+
+.ask__orb { display: grid; justify-items: center; }
+.ask__orb .orb { --s: clamp(130px, 20dvh, 170px); }

@@ -1,3 +1,4 @@
+import { collectLines } from "../brief.js";
 import type { Brief, BriefLine, Decision, Event, IdeaCreated, IdeaDraft, IdeaPreview, Project, RoutineStart, Run } from "@founderos/contract";
 import { draftIdea } from "../ideas/classify.js";
 import { buildDecisions } from "./mock-decisions.js";
@@ -70,18 +71,8 @@ export function createMockAdapter(opts: MockOptions = {}): Adapter {
   return {
     async getBrief(since: Date): Promise<Brief> {
       const from = since.getTime();
-      const lines = (projectId: string): BriefLine[] => {
-        const out: BriefLine[] = [];
-        for (const r of runs.filter((x) => x.projectId === projectId && Date.parse(x.startedAt) >= from)) {
-          for (const pr of r.prs) out.push({ kind: "merged", text: `Merged #${pr.number}: ${pr.title}`, at: r.endedAt ?? r.startedAt });
-          if (r.state === "failed") out.push({ kind: "run", text: `${r.routine} failed`, at: r.endedAt ?? r.startedAt });
-          if (r.state === "running") out.push({ kind: "run", text: `${r.routine} is running`, at: r.startedAt });
-        }
-        for (const d of decisions.filter((x) => x.projectId === projectId && x.status === "waiting" && Date.parse(x.askedAt) >= from)) {
-          out.push({ kind: "decision", text: `Needs you: ${d.title}`, at: d.askedAt });
-        }
-        return out.sort((a, b) => b.at.localeCompare(a.at));
-      };
+      const waiting = decisions.filter((x) => x.status === "waiting");
+      const lines = (projectId: string): BriefLine[] => collectLines(projectId, runs, waiting, from);
       return {
         since: since.toISOString(),
         generatedAt: iso(),
@@ -127,6 +118,25 @@ export function createMockAdapter(opts: MockOptions = {}): Adapter {
       if (started.has(projectId) || runs.some((r) => r.projectId === projectId && r.state === "running")) return { projectId, state: "already-running", watchUrl };
       started.add(projectId);
       return { projectId, state: "started", watchUrl };
+    },
+    async parkTask(projectId: string) {
+      if (!projects.some((p) => p.id === projectId)) throw new InvalidInputError(`unknown project ${projectId}`);
+    },
+    async rerunCi(projectId: string) {
+      if (!projects.some((p) => p.id === projectId)) throw new InvalidInputError(`unknown project ${projectId}`);
+      return { projectId, state: "started" as const };
+    },
+    async prHead(projectId: string, pr: number) {
+      if (!projects.some((p) => p.id === projectId)) throw new InvalidInputError(`unknown project ${projectId}`);
+      return `mock${pr.toString(16).padStart(8, "0")}`;
+    },
+    async mergePr(projectId: string, pr: number, headSha: string) {
+      if (!projects.some((p) => p.id === projectId)) throw new InvalidInputError(`unknown project ${projectId}`);
+      if (headSha !== `mock${pr.toString(16).padStart(8, "0")}`) throw new InvalidInputError("the PR head moved");
+      return { merged: true as const, sha: headSha };
+    },
+    async recordSpend() {
+      return { recorded: true as const };
     },
     subscribe(listener) {
       listeners.add(listener);
