@@ -1,0 +1,59 @@
+import { spawn } from "node:child_process";
+import type { Exec } from "../adapters/live/exec.js";
+import { buildPrompt, claudeArgs } from "./flags.js";
+import { parseEnvelope } from "./reply.js";
+import type { AskFn } from "./types.js";
+
+export const ASK_TIMEOUT_MS = 60_000;
+export const TOO_SLOW = "I couldn't get that in time.";
+export const FAILED = "I couldn't answer that right now.";
+export const STARTED = "Started, I'll tell you when done.";
+
+/** Starts a detached program and calls `done` with its stdout when it ends. Injectable so tests start nothing. */
+export type Launch = (file: string, args: readonly string[], done: (stdout: string) => void) => void;
+/** Tells the founder something unprompted (Telegram). */
+export type Notify = (text: string) => Promise<void>;
+
+export const realLaunch: Launch = (file, args, done) => {
+  const child = spawn(file, [...args], { detached: true, stdio: ["ignore", "pipe", "ignore"] });
+  let out = "";
+  child.stdout.on("data", (b: Buffer) => (out += b.toString()));
+  child.on("error", () => done(""));
+  child.on("close", () => done(out));
+  child.unref();
+};
+
+export type ClaudeAskDeps = { exec: Exec; launch: Launch; notify: Notify; timeoutMs?: number; bin?: string };
+
+/**
+ * Runs `claude -p` with the locked-down flags. The reply is a structured `{say, confirm?, background?}`.
+ * `background` work runs in a second detached session with the same flags; its summary goes to the founder when it ends.
+ * A slow or failed run becomes a friendly line, never an error: the orb must always have something to say.
+ */
+export function createClaudeAsk(deps: ClaudeAskDeps): AskFn {
+  const bin = deps.bin ?? "claude";
+  return async ({ text, history }) => {
+    let stdout: string;
+    try {
+      stdout = await deps.exec(bin, claudeArgs(buildPrompt(text, history)), { timeoutMs: deps.timeoutMs ?? ASK_TIMEOUT_MS });
+    } catch (err) {
+      // allow-failopen: a timeout or a crashed claude becomes a spoken apology; the orb never goes silent
+      return { say: (err as { killed?: boolean }).killed ? TOO_SLOW : FAILED };
+    }
+    const reply = parseEnvelope(stdout);
+    if (!reply) return { say: FAILED };
+    if (reply.background) {
+      const task = reply.background;
+      const prompt = `${buildPrompt(task, [])}\n\nDo this now. When finished, say in one sentence what you did or found.`;
+      deps.launch(bin, claudeArgs(prompt), (out) => {
+        const done = parseEnvelope(out)?.say || "The background task ended without a result.";
+        deps.notify(`Background task done: ${done}`).catch((err: unknown) => {
+          // allow-failopen: a failed Telegram note must not crash the BFF; the founder can still ask again
+          console.error(`ask: could not tell the founder: ${String(err)}`);
+        });
+      });
+      return { ...reply, say: reply.say || STARTED };
+    }
+    return reply;
+  };
+}

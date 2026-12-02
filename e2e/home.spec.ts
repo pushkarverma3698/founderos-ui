@@ -8,7 +8,7 @@ test("home: chip, headline, orb and screenshot", async ({ page }, info) => {
   await expect(page.getByTestId("metrics")).not.toBeEmpty();
   await expect(page.getByTestId("orb")).toHaveAttribute("data-state", "idle");
   await expect(page.getByTestId("orb")).toHaveAttribute("aria-label", "Talk to FounderOS");
-  await expect(page.getByTestId("orb-label")).toHaveText("Tap the orb to ask");
+  await expect(page.getByTestId("orb-label")).toHaveText(/^Tap the orb (to ask|and speak)$/);
   const slot = await page.getByTestId("answer-slot").boundingBox();
   expect(slot?.height).toBe(64);
   await page.waitForTimeout(800);
@@ -28,7 +28,11 @@ test("home: All clear at zero waiting", async ({ page }) => {
   await expect(page.getByTestId("metrics")).toHaveText("No answers yet");
 });
 
-test("home: the orb opens Ask", async ({ page }) => {
+test("home: without a mic the orb opens Ask", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "SpeechRecognition", { value: undefined });
+    Object.defineProperty(window, "webkitSpeechRecognition", { value: undefined });
+  });
   await page.goto("/");
   await page.getByTestId("orb").click();
   await expect(page).toHaveURL(/\/ask$/);
@@ -76,4 +80,29 @@ test("BFF down shows the down state", async ({ page }) => {
   await expect(page.getByTestId("bff-status")).toHaveText("BFF down");
   await expect(page.getByTestId("headline")).toHaveText("Can't reach the backend.");
   await expect(page.getByTestId("orb")).toBeVisible();
+});
+
+test("home: typed text goes to /api/ask and the reply shows in the slot", async ({ page }) => {
+  const asked: unknown[] = [];
+  page.on("request", (r) => r.url().endsWith("/api/ask") && asked.push(r.postDataJSON()));
+  await page.goto("/");
+  await page.getByTestId("say-input").fill("where are we on lantern");
+  await page.getByTestId("say-send").click();
+  await expect(page.getByTestId("os-head")).toHaveText("where are we on lantern");
+  await expect(page.getByTestId("os-last")).toContainText("Lantern is green");
+  expect(asked).toEqual([{ text: "where are we on lantern", history: [] }]);
+  await page.getByTestId("say-input").fill("and the other one?");
+  await page.getByTestId("say-send").click();
+  await expect(page.getByTestId("os-head")).toHaveText("and the other one?");
+  expect(asked[1]).toMatchObject({ history: [{ role: "user" }, { role: "assistant" }] });
+});
+
+test("home: a proposed merge shows as a confirm card and runs nothing until tapped", async ({ page }, info) => {
+  await page.goto("/");
+  await page.getByTestId("say-input").fill("merge it");
+  await page.getByTestId("say-send").click();
+  await expect(page.getByTestId("confirm-card")).toContainText("Merge PR 41");
+  await page.screenshot({ path: `e2e-screenshots/ask-confirm-${info.project.name}.png` });
+  await page.getByTestId("confirm-tap").click();
+  await expect(page.getByTestId("confirm-done")).toBeVisible();
 });
