@@ -27,6 +27,24 @@ describe("live release line (fake exec)", () => {
     expect(fake.calls.filter((c) => c[0] === "gh" && c[2]?.includes("harbor") && /compare|deploy/.test(c[2] ?? ""))).toEqual([]);
   });
 
+  it("shows the sha from the deploy timer's file and makes no deploy.yml call (fake fs)", async () => {
+    const fake = createFakeExec();
+    const sha = "b".repeat(40);
+    const read = async (path: string) => {
+      if (path !== "/fake/.deployed") throw new Error(`unexpected read ${path}`);
+      return { text: `${sha}\n`, mtimeMs: Date.parse("2026-12-02T09:30:00Z") };
+    };
+    const adapter = createLiveAdapter({ exec: fake.exec, now: () => NOW, readDeployed: read, deployedFiles: { "example-org/lantern": "/fake/.deployed" } });
+    const projects = await adapter.listProjects();
+    expect(projects.find((p) => p.id === "lantern")?.release?.prod).toEqual({ sha, at: "2026-12-02T09:30:00.000Z" });
+    expect(fake.calls.filter((c) => c[0] === "gh" && c[2]?.includes("deploy.yml"))).toEqual([]);
+  });
+
+  it("falls back to deploy.yml when the file is unreadable", async () => {
+    const adapter = createLiveAdapter({ exec: createFakeExec().exec, now: () => NOW, readDeployed: async () => { throw new Error("ENOENT"); }, deployedFiles: { "example-org/lantern": "/fake/.deployed" }, logOnce: () => undefined });
+    expect((await adapter.listProjects()).find((p) => p.id === "lantern")?.release?.prod?.sha).toBe("100efb92c0de0000000000000000000000000000");
+  });
+
   it("answers 'is it promoted?' as text, by voice too, and Merge now stays a tier 3 card", async () => {
     const adapter = createLiveAdapter({ exec: createFakeExec().exec, now: () => NOW });
     const app = appFor(adapter);
