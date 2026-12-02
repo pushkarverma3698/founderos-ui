@@ -8,4 +8,8 @@
     <string name="service_running">Listening for decisions</string>
     <string name="settings_hint">BFF address</string>
     <string name="settings_save">Save and open</string>
+    <string name="car_none">Pick your car</string>
+    <string name="car_picked">Car: %1$s</string>
+    <string name="car_pick_title">Which Bluetooth device is your car?</string>
+    <string name="car_no_devices">No paired devices. Pair the car in Android settings first.</string>
 </resources>

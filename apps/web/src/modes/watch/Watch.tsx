@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { List2D } from "./List2D.js";
 import { Scene } from "./Scene.js";
 import { Sheet } from "./Sheet.js";
+import { Trips } from "./Trips.js";
 import { factsFor } from "./model.js";
 import { usePageHidden, useReducedMotion, useWatch } from "./useWatch.js";
 import "./watch.css";
@@ -37,6 +38,7 @@ export function Watch() {
         )}
       </div>
       {!loaded ? <p className="watch__empty">Loading projects.</p> : view === "scene" ? <Scene facts={facts} onOpen={setOpen} /> : <List2D facts={facts} onOpen={setOpen} />}
+      <Trips />
       {openFacts && <Sheet facts={openFacts} onClose={() => setOpen(null)} />}
     </main>
   );

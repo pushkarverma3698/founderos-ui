@@ -47,6 +47,11 @@ class Bff(private val baseUrl: String) {
         return post("/api/commands", JSONObject().put("id", commandId).put("args", args).put("channel", "car").toString())
     }
 
+    /** Reports one drive. The BFF keeps it by id, so sending the open drive and later the finished one fills it in. */
+    fun trip(d: Drive): Outcome = post("/api/trips", toJson(d.fields()).toString())
+
+    private fun toJson(m: Map<String, Any>): JSONObject = JSONObject().also { o -> m.forEach { (k, v) -> o.put(k, if (v is Map<*, *>) JSONObject(v.mapKeys { it.key.toString() }) else v) } }
+
     fun undo(id: String): Outcome = post("/api/decisions/$id/undo", null)
 
     private fun get(path: String): String {
