@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { IdeaCreatedSchema, IdeaDraftSchema, IdeaInputSchema, IdeaPreviewSchema, RoutineStartSchema } from "@founderos/contract";
+import { IdeaDraftSchema, IdeaInputSchema, IdeaPreviewSchema } from "@founderos/contract";
+import { buildNow, fileDraft } from "../commands/work.js";
 import { InvalidInputError, NotImplementedError } from "../adapters/types.js";
 import type { Deps } from "./deps.js";
 
@@ -10,7 +11,8 @@ function fail(c: { json: (body: { error: string }, status: 400 | 501) => Respons
   throw err;
 }
 
-export function ideaRoutes({ adapter }: Deps): Hono {
+export function ideaRoutes(deps: Deps): Hono {
+  const { adapter } = deps;
   const r = new Hono();
   r.post("/api/ideas/preview", async (c) => {
     const body = IdeaInputSchema.safeParse(await c.req.json().catch(() => undefined));
@@ -24,18 +26,12 @@ export function ideaRoutes({ adapter }: Deps): Hono {
   r.post("/api/ideas", async (c) => {
     const body = IdeaDraftSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "body must be {projectId, type, card: {title, why, doneWhen}}" }, 400);
-    try {
-      return c.json(IdeaCreatedSchema.parse(await adapter.createIdea(body.data)), 201);
-    } catch (err) {
-      return fail(c, err);
-    }
+    const out = await fileDraft(deps, body.data);
+    return out.ok ? c.json(out.data, 201) : c.json({ error: out.error }, out.status as 400 | 501);
   });
   r.post("/api/routines/:project/start", async (c) => {
-    try {
-      return c.json(RoutineStartSchema.parse(await adapter.startRoutine(c.req.param("project"))));
-    } catch (err) {
-      return fail(c, err);
-    }
+    const out = await buildNow(deps, { projectId: c.req.param("project") });
+    return out.ok ? c.json(out.data) : c.json({ error: out.error }, out.status as 400 | 501);
   });
   return r;
 }
