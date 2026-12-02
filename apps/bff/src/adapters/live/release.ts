@@ -11,6 +11,8 @@ export type ReleaseInput = {
   promotionCi?: CiState;
   /** `systemctl show pr-automerge.timer -p NextElapseUSecRealtime --timestamp=unix` output. */
   nextRun: string | null;
+  /** The sha a VPS deploy timer last installed, from its state file. Wins over `deployRun`. */
+  deployed?: { sha: string; at: string } | null;
 };
 
 /** `NextElapseUSecRealtime=@1764690420` to an ISO time, or undefined when the timer has no next run. */
@@ -20,7 +22,7 @@ export function parseNextRun(out: string | null): string | undefined {
 }
 
 /** Pure. No beta branch (compare is null) means no release line. Only a green promotion PR gets a next merge time, and only if it is still ahead of `now`. */
-export function releaseLine({ compare, prs, deployRun, promotionCi, nextRun }: ReleaseInput, now: number): Release | undefined {
+export function releaseLine({ compare, prs, deployRun, promotionCi, nextRun, deployed }: ReleaseInput, now: number): Release | undefined {
   if (!isRecord(compare) || typeof compare.ahead_by !== "number") return undefined;
   const out: Release = { aheadBy: compare.ahead_by };
   const isPromotion = (p: unknown): boolean =>
@@ -31,6 +33,10 @@ export function releaseLine({ compare, prs, deployRun, promotionCi, nextRun }: R
     out.promotionPr = { number: pr.number, url: pr.html_url, ci };
     const next = parseNextRun(nextRun);
     if (ci === "green" && next && Date.parse(next) > now) out.nextAutomergeAt = next;
+  }
+  if (deployed) {
+    out.prod = { sha: deployed.sha, at: deployed.at };
+    return out;
   }
   const runs = isRecord(deployRun) && Array.isArray(deployRun.workflow_runs) ? deployRun.workflow_runs : [];
   const run = runs[0];

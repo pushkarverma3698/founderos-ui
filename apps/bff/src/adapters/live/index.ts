@@ -10,16 +10,19 @@ import { createAutomerge } from "./automerge.js";
 import { createLogins } from "./logins.js";
 import { createGithub } from "./github.js";
 import { createRoutines, UNIT_NAME_RE, type ReadText } from "./routines.js";
+import { createDeployed, type ReadDeployed } from "./deployed.js";
 import { releaseLine } from "./release.js";
 import { createTracker } from "./tracker.js";
 
+/** The default reads nothing, so a test never touches the real /opt; the server passes realReadDeployed. */
+const noDeployedFile: ReadDeployed = async () => { throw new Error("no deployed-file reader"); };
 const spread = (release: Release | undefined): { release?: Release } => (release ? { release } : {});
 const SEEN_RUNS_CAP = 500;
 const CI_POLL_MS = 2 * 60_000; // 5 repos x 30 polls an hour = 150 gh calls
 const RELEASE_POLL_MS = 15 * 60_000; // 5 repos x 5 polls an hour x 3-4 calls = 100 gh calls; the timer is on its own, not the 30 s tick
 const ACK_MS = 24 * 60 * 60_000;
 
-export type LiveOptions = { exec?: Exec; readText?: ReadText; now?: () => number; pollMs?: number; ciPollMs?: number; releasePollMs?: number; logOnce?: LogOnce };
+export type LiveOptions = { exec?: Exec; readText?: ReadText; readDeployed?: ReadDeployed; deployedFiles?: Record<string, string>; now?: () => number; pollMs?: number; ciPollMs?: number; releasePollMs?: number; logOnce?: LogOnce };
 
 /** Adapter over the real tracker, `gh api` and systemd. Writes only `tracker unblock`, `tracker add` and the one narrow `sudo systemctl start`. */
 export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
@@ -35,6 +38,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
   const applied = new Map<string, Decision>(); // BFF state only: decisions written this run, shown as done
   const ciCache = new Map<string, { at: number; state: Project["ciState"] }>();
 
+  const deployedSha = createDeployed(opts.readDeployed ?? noDeployedFile, logOnce, opts.deployedFiles);
   const releaseCache = new Map<string, { at: number; release: Release | undefined }>();
   async function nextAutomerge(): Promise<string | null> {
     try {
@@ -47,7 +51,8 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
   /** Always asks GitHub. A failure keeps the last answer, logged once. */
   async function refreshRelease(repo: string, nextRun: string | null): Promise<Release | undefined> {
     try {
-      const release = releaseLine({ ...(await github.releaseInputs(repo)), nextRun }, now());
+      const deployed = await deployedSha(repo); // a file read, no gh call
+      const release = releaseLine({ ...(await github.releaseInputs(repo, deployed !== null)), nextRun, deployed }, now());
       releaseCache.set(repo, { at: now(), release });
       return release;
     } catch (err) {

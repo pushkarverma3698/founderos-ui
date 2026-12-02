@@ -38,3 +38,13 @@ describe("releaseLine", () => {
 describe("parseNextRun", () => {
   it("is undefined for an empty timer", () => expect(parseNextRun("NextElapseUSecRealtime=\n")).toBeUndefined());
 });
+
+describe("releaseLine with a timer-deployed sha", () => {
+  const sha = "a".repeat(40);
+  it("shows the timer's sha and time, ahead of deploy.yml", () => {
+    expect(releaseLine({ compare, prs: [], deployRun: deploy, nextRun: null, deployed: { sha, at: "2026-12-02T09:30:00.000Z" } }, NOW)?.prod).toEqual({ sha, at: "2026-12-02T09:30:00.000Z" });
+  });
+  it("falls back to deploy.yml when there is no timer file", () => {
+    expect(releaseLine({ compare, prs: [], deployRun: deploy, nextRun: null, deployed: null }, NOW)?.prod?.sha).toBe("100efb92aaaabbbb");
+  });
+});
