@@ -5,6 +5,8 @@ export const BriefLineSchema = z.object({
   kind: z.enum(["merged", "ci-red", "run", "decision"]),
   text: z.string(),
   at: z.string().datetime(),
+  /** Where the line links to: a PR url, or `/decide` for a decision. */
+  href: z.string().optional(),
 });
 export type BriefLine = z.infer<typeof BriefLineSchema>;
 
@@ -13,6 +15,10 @@ export const BriefProjectSchema = z.object({
   name: z.string(),
   ciState: CiStateSchema,
   lines: z.array(BriefLineSchema),
+  /** Built by the BFF from titles and counts (no model): one line to read first. */
+  headline: z.string().optional(),
+  /** The titles behind the headline, one line. */
+  detail: z.string().optional(),
 });
 export type BriefProject = z.infer<typeof BriefProjectSchema>;
 
@@ -22,3 +28,10 @@ export const BriefSchema = z.object({
   projects: z.array(BriefProjectSchema),
 });
 export type Brief = z.infer<typeof BriefSchema>;
+
+/** POST /api/brief/seen: `at` is the brief's generatedAt, so what arrived after he looked stays unseen. */
+export const MarkSeenBodySchema = z.object({ at: z.string().datetime().optional() });
+export type MarkSeenBody = z.infer<typeof MarkSeenBodySchema>;
+
+export const SeenSchema = z.object({ since: z.string().datetime() });
+export type Seen = z.infer<typeof SeenSchema>;

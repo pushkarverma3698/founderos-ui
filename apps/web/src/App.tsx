@@ -1,20 +1,23 @@
 import { useEffect, useState } from "react";
 import { HealthSchema } from "@founderos/contract";
-import { Metrics } from "./components/Metrics.js";
-import { LookSwitch } from "./looks/LookSwitch.js";
-import { useLook } from "./looks/useLook.js";
+import { Header, type BffStatus } from "./components/Header.js";
+import { Home } from "./components/Home.js";
+import { useMetrics } from "./components/useMetrics.js";
 import { Ask } from "./modes/ask/Ask.js";
-import { BackdropHost } from "./scene/BackdropHost.js";
+import { Brief } from "./modes/brief/Brief.js";
+import { Drive } from "./modes/drive/Drive.js";
+import { Decide } from "./modes/decide/Decide.js";
+import { useDecisions } from "./modes/decide/useDecisions.js";
+import { Watch } from "./modes/watch/Watch.js";
+import { appPath, url } from "./base.js";
 import "./styles.css";
 
-type Status = "checking" | "ok" | "down";
-
 export function App() {
-  const [status, setStatus] = useState<Status>("checking");
-  const { look, tokens, setLook } = useLook();
+  const [status, setStatus] = useState<BffStatus>("checking");
+  const metrics = useMetrics();
 
   useEffect(() => {
-    fetch("/api/health")
+    fetch(url("/api/health"))
       .then((r) => r.json())
       .then((body) => {
         setStatus(HealthSchema.safeParse(body).success ? "ok" : "down");
@@ -22,38 +25,17 @@ export function App() {
       .catch(() => setStatus("down"));
   }, []);
 
-  const asking = window.location.pathname === "/ask";
+  const path = appPath(window.location.pathname);
+  const deciding = path === "/decide";
+  const decide = useDecisions(deciding);
+  const waiting = deciding ? (decide.queue ? decide.queue.length : null) : metrics ? metrics.waiting : null;
+  // ?drive=1 opens Drive anywhere except Watch, where it asks for Watch's own car list.
+  const driveParam = new URLSearchParams(window.location.search).get("drive") === "1";
+  if (path === "/drive" || (driveParam && path !== "/watch")) return <Drive />;
   return (
-    <>
-      <BackdropHost tokens={tokens} />
-      <header className="topbar">
-        <Metrics />
-      </header>
-      <nav className="nav-mode" aria-label="Mode">
-        <a href="/" aria-current={asking ? undefined : "page"}>Home</a>
-        <a href="/ask" data-testid="nav-ask" aria-current={asking ? "page" : undefined}>Ask</a>
-      </nav>
-      {asking ? <Ask /> : <main className="stage">
-        <section className="card" data-status={status}>
-          <p className="card__eyebrow">
-            <i className="dot" />
-            {tokens.eyebrow}
-          </p>
-          <h1 className="card__title">FounderOS</h1>
-          <p className="card__tagline">Your command centre, in one place.</p>
-          <div className="card__rule" />
-          <div className="card__status">
-            <span className="card__label">Backend</span>
-            <span className="pill">
-              <i className="dot dot--live" />
-              <span data-testid="bff-status">
-                {status === "ok" ? "BFF ok" : status === "down" ? "BFF down" : "Checking BFF"}
-              </span>
-            </span>
-          </div>
-        </section>
-      </main>}
-      <LookSwitch look={look} onChange={setLook} />
-    </>
+    <div className="shell">
+      <Header waiting={waiting} status={status} path={path} />
+      {path === "/ask" ? <Ask /> : deciding ? <Decide state={decide} /> : path === "/brief" ? <Brief /> : path === "/watch" ? <Watch /> : <Home metrics={metrics} status={status} />}
+    </div>
   );
 }

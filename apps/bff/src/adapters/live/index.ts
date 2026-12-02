@@ -1,3 +1,4 @@
+import { collectLines } from "../../brief.js";
 import { IdeaTypeSchema, type Brief, type BriefLine, type Decision, type Event, type IdeaCreated, type IdeaDraft, type IdeaPreview, type Project, type RoutineStart, type Run } from "@founderos/contract";
 import { draftIdea, notesFor } from "../../ideas/classify.js";
 import { InvalidInputError, type Adapter, type DecisionAction } from "../types.js";
@@ -90,18 +91,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     const [projects, decisions, runs] = await Promise.all([listProjects(), waiting(), listRuns()]);
     const from = since.getTime();
     const generatedAt = new Date(now()).toISOString();
-    const lines = (id: string): BriefLine[] => {
-      const out: BriefLine[] = [];
-      for (const r of runs.filter((x) => x.projectId === id && Date.parse(x.startedAt) >= from)) {
-        for (const pr of r.prs) out.push({ kind: "merged", text: `Merged #${pr.number}: ${pr.title}`, at: r.endedAt ?? r.startedAt });
-        if (r.state === "failed") out.push({ kind: "run", text: `${r.routine} failed`, at: r.endedAt ?? r.startedAt });
-        if (r.state === "running") out.push({ kind: "run", text: `${r.routine} is running`, at: r.startedAt });
-      }
-      for (const d of decisions.filter((x) => x.projectId === id && Date.parse(x.askedAt) >= from)) {
-        out.push({ kind: "decision", text: `Needs you: ${d.title}`, at: d.askedAt });
-      }
-      return out.sort((a, b) => b.at.localeCompare(a.at));
-    };
+    const lines = (id: string): BriefLine[] => collectLines(id, runs, decisions, from);
     return {
       since: since.toISOString(),
       generatedAt,
@@ -151,6 +141,11 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
         await tracker.unblock(ref.project, ref.task, { note: action.text });
       }
       applied.set(id, { ...d, status: "done" });
+    },
+    async parkTask(projectId: string, taskId: string): Promise<void> {
+      await knownProject(projectId);
+      if (!/^T-\d+$/.test(taskId)) throw new InvalidInputError(`bad task id ${JSON.stringify(taskId)}`);
+      await tracker.park(projectId, taskId);
     },
     async previewIdea(text: string): Promise<IdeaPreview> {
       const names = (await tracker.projects()).map((p) => p.project);

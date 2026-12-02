@@ -22,7 +22,7 @@ Anything sent as him (emails, applications, messages) stays behind FounderOS's H
 
 ## Architecture
 ```
-apps/web          Vite + React + TS PWA; three, @react-three/fiber, drei. Imports only packages/contract.
+apps/web          Vite + React + TS PWA; the Voice look with a CSS 3D orb, no WebGL. Imports only packages/contract.
 apps/bff          Node 22 + TS + Hono. Holds every token; serves the contract over HTTP + SSE.
 packages/contract zod schemas + types: Brief, Decision, Project, Run, Event, Idea. The one seam.
 apps/android      later: Capacitor shell for Android Auto.

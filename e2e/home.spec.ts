@@ -1,51 +1,78 @@
 import { test, expect } from "@playwright/test";
 
-const LOOKS = ["a", "b", "c"] as const;
-
-for (const look of LOOKS) {
-  test(`look ${look}: BFF ok and screenshot`, async ({ page }, info) => {
-    await page.goto(`/?look=${look}`);
-    await expect(page.getByTestId("bff-status")).toHaveText("BFF ok");
-    await expect(page.getByTestId("backdrop-webgl")).toBeVisible();
-    await expect(page.locator("html")).toHaveAttribute("data-look", look);
-    await page.waitForTimeout(1500); // let the scene draw a few frames
-    await page.screenshot({ path: `e2e-screenshots/look-${look}-${info.project.name}.png` });
-  });
-}
-
-test("look is remembered and the switcher flips it", async ({ page }) => {
-  await page.goto("/?look=b");
-  await expect(page.locator("html")).toHaveAttribute("data-look", "b");
+test("home: chip, headline, orb and screenshot", async ({ page }, info) => {
   await page.goto("/");
-  await expect(page.locator("html")).toHaveAttribute("data-look", "b");
-  await page.getByTestId("look-c").click();
-  await expect(page.locator("html")).toHaveAttribute("data-look", "c");
-  await page.goto("/");
-  await expect(page.locator("html")).toHaveAttribute("data-look", "c");
-});
-
-test("reduced motion renders the 2D fallback", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  await expect(page.getByTestId("backdrop-fallback")).toBeVisible();
-  await expect(page.getByTestId("backdrop-webgl")).toHaveCount(0);
   await expect(page.getByTestId("bff-status")).toHaveText("BFF ok");
+  await expect(page.getByTestId("chip")).toHaveText(/^(\d+ need you|All clear)$/);
+  await expect(page.getByTestId("headline")).toHaveText(/^(\d+ need you|All clear)\.$/);
+  await expect(page.getByTestId("metrics")).not.toBeEmpty();
+  await expect(page.getByTestId("orb")).toHaveAttribute("data-state", "idle");
+  await expect(page.getByTestId("orb")).toHaveAttribute("aria-label", "Talk to FounderOS");
+  await expect(page.getByTestId("orb-label")).toHaveText("Tap the orb to ask");
+  const slot = await page.getByTestId("answer-slot").boundingBox();
+  expect(slot?.height).toBe(64);
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `e2e-screenshots/voice-home-${info.project.name}.png` });
 });
 
-test("no WebGL renders the 2D fallback", async ({ page }) => {
-  await page.addInitScript(() => {
-    const original = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
-      if (type === "webgl" || type === "webgl2") return null;
-      return (original as (t: string, ...r: unknown[]) => unknown).call(this, type, ...rest);
-    } as typeof HTMLCanvasElement.prototype.getContext;
-  });
+test("home: All clear at zero waiting", async ({ page }) => {
+  await page.route("**/api/metrics", (route) =>
+    route.fulfill({
+      json: { waiting: 0, medianMs: null, previousMedianMs: null, changeMs: null, answered: 0, summary: "No answers yet" },
+    }),
+  );
   await page.goto("/");
-  await expect(page.getByTestId("backdrop-fallback")).toBeVisible();
-  await expect(page.getByTestId("backdrop-webgl")).toHaveCount(0);
+  await expect(page.getByTestId("chip")).toHaveText("All clear");
+  await expect(page.getByTestId("headline")).toHaveText("All clear.");
+  await expect(page.getByTestId("metrics")).toHaveText("No answers yet");
 });
 
-test("header shows decisions waiting and median time", async ({ page }) => {
+test("home: the orb opens Ask", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("metrics")).toHaveText(/^\d+ waiting, median (–|<1m|\d+[dhm]( \d+[hm])?)$/);
+  await page.getByTestId("orb").click();
+  await expect(page).toHaveURL(/\/ask$/);
+  await expect(page.getByTestId("preview")).toBeDisabled();
+});
+
+test("?look= is ignored", async ({ page }) => {
+  await page.goto("/?look=b");
+  await expect(page.getByTestId("orb")).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-look", /.*/);
+});
+
+test("reduced motion stops every looping animation", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("orb")).toBeVisible();
+  const looping = () =>
+    page.evaluate(() =>
+      document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations === Infinity).length,
+    );
+  expect(await looping()).toBeGreaterThan(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(looping).toBe(0);
+});
+
+test("the orb stays 3D in every state", async ({ page }) => {
+  await page.goto("/");
+  const orb = page.getByTestId("orb");
+  for (const state of ["idle", "listening", "thinking", "speaking"]) {
+    await orb.evaluate((el, s) => el.setAttribute("data-state", s), state);
+    // Opacity below 1, a filter or clipped overflow on a preserve-3d box flattens it, and the sphere spins as a flat card.
+    const flattened = await orb.evaluate((el) =>
+      [el, ...el.querySelectorAll("*")]
+        .map((node) => getComputedStyle(node))
+        .filter((cs) => cs.transformStyle === "preserve-3d")
+        .filter((cs) => cs.opacity !== "1" || cs.filter !== "none" || cs.overflow !== "visible").length,
+    );
+    expect(flattened, state).toBe(0);
+  }
+});
+
+test("BFF down shows the down state", async ({ page }) => {
+  await page.route("**/api/health", (route) => route.abort());
+  await page.route("**/api/metrics", (route) => route.abort());
+  await page.goto("/");
+  await expect(page.getByTestId("bff-status")).toHaveText("BFF down");
+  await expect(page.getByTestId("headline")).toHaveText("Can't reach the backend.");
+  await expect(page.getByTestId("orb")).toBeVisible();
 });
