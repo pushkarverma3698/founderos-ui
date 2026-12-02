@@ -139,7 +139,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
           for (const r of runs) {
             if (seenRuns.has(key(r.id)) || Date.parse(r.completedAt) < startedAt) continue;
             seenRuns.set(key(r.id), now());
-            for (const l of listeners) l({ type: "ci.red", at: r.completedAt, projectId: p.project, runId: r.id, pr: { number: r.id, title: `${r.name} on ${r.branch}`, url: r.url } });
+            for (const l of listeners) l({ type: "ci.red", at: r.completedAt, projectId: p.project, runId: r.id, run: { title: `${r.name} on ${r.branch}`, url: r.url } });
           }
         }
       }
