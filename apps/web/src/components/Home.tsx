@@ -11,9 +11,9 @@ import { PushToggle } from "./PushToggle.js";
 import "./home-ask.css";
 
 /** Home: the headline, the orb's last exchange, and the orb. He says or types anything; whatever /api/ask returns is shown and spoken. */
-export function Home({ metrics, status }: { metrics: Metrics | null; status: BffStatus }) {
+export function Home({ metrics, status, waiting }: { metrics: Metrics | null; status: BffStatus; waiting?: number | null }) {
   const down = status === "down" && !metrics;
-  const title = metrics ? headline(metrics.waiting) : down ? "Can't reach the backend." : "Checking in.";
+  const title = metrics ? headline(waiting ?? metrics.waiting) : down ? "Can't reach the backend." : "Checking in.";
   const { ask, last } = useAsk();
   const voice = useVoice(ask);
   const [typed, setTyped] = useState("");

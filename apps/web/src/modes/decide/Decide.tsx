@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Orb } from "../../components/Orb.js";
 import { voiceLabel } from "../../components/orbState.js";
-import { parseIntent } from "@founderos/contract";
+import { parseIntent, type Need } from "@founderos/contract";
 import { useVoice } from "../../voice/useVoice.js";
 import { keysBlocked } from "../../components/paletteModel.js";
 import { url } from "../../base.js";
 import { detailLines, linkHref, swipeChoice } from "./describe.js";
+import { NeedsRows } from "./NeedsRows.js";
 import { DetailLine } from "./DetailLine.js";
 import { decideVoice } from "./voiceIntent.js";
 import type { Choice, UndoState, useDecisions } from "./useDecisions.js";
@@ -33,7 +34,7 @@ function UndoBar({ undo, onUndo, onExpire }: { undo: UndoState; onUndo: () => vo
 }
 
 /** Decide mode: one waiting decision in the conversation, three buttons in the answer slot, a 10 s undo. */
-export function Decide({ state }: { state: State }) {
+export function Decide({ state, needs = [] }: { state: State; needs?: readonly Need[] }) {
   const { queue, queued, offline, undo, error, choose, undoLast, clearUndo } = state;
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
@@ -102,6 +103,7 @@ export function Decide({ state }: { state: State }) {
         {voice.heard && <p className="home__detail" data-testid="heard">You said “{voice.heard}”</p>}
         {(error ?? voice.problem) && <p className="home__detail decide__error" role="alert">{error ?? voice.problem}</p>}
       </section>
+      <NeedsRows needs={needs} />
       {(queued > 0 || offline) && (
         <p className="home__detail decide__queued" data-testid="queued" role="status">
           {queued > 0 ? `${queued} queued · sends when you are back online` : "Offline · showing the last state"}
