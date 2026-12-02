@@ -32,3 +32,6 @@ sudo rm /etc/systemd/system/founderos-ui.service /etc/systemd/system/founderos-u
 sudo systemctl daemon-reload
 sudo trash /opt/founderos-ui /var/lib/founderos-ui /etc/founderos-ui.env   # or delete each path by hand
 ```
+
+## Push notifications (T-13)
+Web Push is off until `/etc/founderos-ui.env` has `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:` or https URL). Make a pair once with `npx web-push generate-vapid-keys`. `/api/health` says `"push":"on"` or `"off"`. Unopened pushes go to Telegram once after 30 minutes through `claude-notify`; the sent-event log is `$DATA_DIR/push-log.json`, subscriptions are `$DATA_DIR/push-subs.json`.
