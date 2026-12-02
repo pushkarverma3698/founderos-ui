@@ -70,3 +70,11 @@ test("decide: swipe right takes the default on an ordinary row", async ({ page }
   await page.mouse.up();
   await expect(page.getByTestId("question")).not.toHaveText(q);
 });
+
+test("decide: the empty state says Nothing needs you", async ({ page }) => {
+  await page.route("**/api/decisions", (route) => route.fulfill({ json: { decisions: [] } }));
+  await page.goto("/decide");
+  await expect(page.getByTestId("empty")).toHaveText("Nothing needs you");
+  await expect(page.getByTestId("chip")).toHaveText("All clear");
+  await expect(page.getByTestId("take-default")).toHaveCount(0);
+});
