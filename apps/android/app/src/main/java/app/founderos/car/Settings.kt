@@ -14,6 +14,7 @@ object Settings {
     private const val KEY_PENDING = "pending_drives"
     private const val KEY_BRIEF_ON = "brief_on_connect"
     private const val KEY_LAST_BRIEF = "last_brief_at"
+    private const val KEY_LAST_SUMMARY = "last_summary_drive"
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -57,4 +58,9 @@ object Settings {
     fun lastBrief(c: Context): Long? = if (prefs(c).contains(KEY_LAST_BRIEF)) prefs(c).getLong(KEY_LAST_BRIEF, 0) else null
 
     fun setLastBrief(c: Context, at: Long) = prefs(c).edit().putLong(KEY_LAST_BRIEF, at).apply()
+
+    /** The drive whose "what was decided" sentence was last started, so a second disconnect never says it again. */
+    fun lastSummary(c: Context): String? = prefs(c).getString(KEY_LAST_SUMMARY, null)
+
+    fun setLastSummary(c: Context, driveId: String) = prefs(c).edit().putString(KEY_LAST_SUMMARY, driveId).apply()
 }

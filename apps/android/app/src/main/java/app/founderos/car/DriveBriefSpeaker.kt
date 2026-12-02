@@ -11,6 +11,8 @@ import kotlin.concurrent.thread
 /** Wires the pure rules to the phone: the gate on a car connect, the BFF reads, Android TextToSpeech with audio focus. */
 object DriveBriefSpeaker {
     const val ACTION_BRIEF = "app.founderos.car.BRIEF"
+    const val ACTION_SUMMARY = "app.founderos.car.SUMMARY"
+    const val EXTRA_DRIVE = "drive_id"
 
     @Volatile private var reading: DriveBrief.Reading? = null
     @Volatile private var tts: TextToSpeech? = null
@@ -22,6 +24,29 @@ object DriveBriefSpeaker {
         if (!Settings.isConfigured(app) || !DriveBrief.shouldStart(Settings.briefEnabled(app), connected, Settings.lastBrief(app), now)) return
         Settings.setLastBrief(app, now)
         DecisionService.start(app, ACTION_BRIEF)
+    }
+
+    /**
+     * The picked car disconnected. Says what was decided on the drive, once: only a disconnect that closed an open drive counts, and the
+     * drive id is recorded before anything speaks, so a second disconnect event (or a retry) finds it taken.
+     */
+    fun onDriveEnd(app: Context, driveId: String, closedOpenDrive: Boolean) {
+        if (!Settings.isConfigured(app) || !DriveSummary.shouldSpeak(closedOpenDrive, driveId, Settings.lastSummary(app))) return
+        Settings.setLastSummary(app, driveId)
+        DecisionService.start(app, ACTION_SUMMARY, driveId)
+    }
+
+    /** Runs in the foreground service: fetch the sentence for this drive and say it. A BFF that cannot be reached means silence, not a guess. */
+    fun startSummary(app: Context, driveId: String) {
+        thread(name = "drive-summary") {
+            try {
+                speak(app, listOf(Bff(Settings.bffUrl(app)).summary(driveId)))
+            } catch (e: java.io.IOException) {
+                // allow-failopen: the BFF is unreachable or has no such drive; the drive ends in silence
+            } catch (e: org.json.JSONException) {
+                // allow-failopen: a malformed reply is skipped; the drive ends in silence
+            }
+        }
     }
 
     fun isSpeaking(): Boolean = reading?.stopped == false
