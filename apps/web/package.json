@@ -5,7 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+<<<<<<< HEAD
     "build": "vite build && DEMO_BUILD=1 vite build",
+=======
+    "build": "vite build && esbuild src/sw.ts --bundle --format=iife --minify --target=es2020 --outfile=dist/sw.js",
+>>>>>>> origin/beta
     "preview": "vite preview"
   },
   "dependencies": {
@@ -19,6 +23,7 @@
   },
   "devDependencies": {
     "@types/react": "19.0.2",
-    "@types/react-dom": "19.0.2"
+    "@types/react-dom": "19.0.2",
+    "esbuild": "0.24.2"
   }
 }
