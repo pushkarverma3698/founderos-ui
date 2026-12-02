@@ -106,3 +106,15 @@ test("home: a proposed merge shows as a confirm card and runs nothing until tapp
   await page.getByTestId("confirm-tap").click();
   await expect(page.getByTestId("confirm-done")).toBeVisible();
 });
+
+test("home: the orb reads a merge back and a spoken yes does it, no tap", async ({ page }, info) => {
+  await page.goto("/");
+  await page.getByTestId("say-input").fill("merge the lantern PR");
+  await page.getByTestId("say-send").click();
+  await expect(page.getByTestId("os-last")).toContainText("Yes?");
+  await page.getByTestId("say-input").fill("yes");
+  await page.getByTestId("say-send").click();
+  await expect(page.getByTestId("os-last")).toContainText("Merged PR 41 on lantern");
+  await expect(page.getByTestId("confirm-card")).toHaveCount(0);
+  await page.screenshot({ path: `e2e-screenshots/ask-voice-yes-${info.project.name}.png` });
+});

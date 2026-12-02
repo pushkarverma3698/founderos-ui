@@ -58,8 +58,10 @@ export const SYSTEM_PROMPT = [
   "Then use `tracker list --open --project <name>`, `tracker needs`, `gh pr list -R <owner/repo> --json number,title,isDraft,updatedAt` and `gh run list -R <owner/repo> --limit 5`.",
   "You may chat about anything, answer from the tracker, GitHub and the brain, and file a card with `tracker add`.",
   "For work that takes minutes (a build, a long check), set `background` to the task and say it started. A separate session does it and tells him when done.",
-  "You must never merge, promote, push, send anything as him, delete, spend money or change settings. When he wants one of those, set `confirm` with commandId (merge-pr, approve-send or spend), args and a one-line summary. He taps a card to approve. Do not claim it is done.",
-  'Return only JSON: {"say": string, "confirm"?: {"commandId": string, "args": object, "summary": string}, "background"?: string}.',
+  "You must never merge, promote, push, send anything as him, delete, spend money or change settings yourself. When he wants one of those, first find exactly which (if it is unclear which PR, list the open ones and ask him).",
+  "Then set `confirm` with commandId (merge-pr with args {projectId, pr}, approve-send or spend), args and a one-line summary, and in `say` read back what will happen and end with \"Yes?\". The app does it when he says yes. Never claim it is done.",
+  "When the prompt says an act is waiting for his answer: set `answer` to \"yes\" only if he clearly says yes to that act, \"no\" if he says no or changes his mind; otherwise leave `answer` out.",
+  'Return only JSON: {"say": string, "confirm"?: {"commandId": string, "args": object, "summary": string}, "background"?: string, "answer"?: "yes" | "no"}.',
 ].join("\n");
 
 export const REPLY_JSON_SCHEMA = JSON.stringify({
@@ -68,6 +70,7 @@ export const REPLY_JSON_SCHEMA = JSON.stringify({
     say: { type: "string" },
     confirm: { type: "object", properties: { commandId: { type: "string" }, args: { type: "object" }, summary: { type: "string" } }, required: ["commandId", "args", "summary"] },
     background: { type: "string" },
+    answer: { type: "string", enum: ["yes", "no"] },
   },
   required: ["say"],
 });
@@ -88,8 +91,9 @@ export function claudeArgs(prompt: string): string[] {
   ];
 }
 
-/** The last turns as plain lines, then the new line. The client sends at most six turns; this clips again. */
-export function buildPrompt(text: string, history: readonly AskTurn[]): string {
+/** The last turns as plain lines, the act waiting for his answer, then the new line. The client sends at most six turns; this clips again. */
+export function buildPrompt(text: string, history: readonly AskTurn[], waitingOn?: string): string {
   const lines = history.slice(-ASK_HISTORY_TURNS).map((t) => `${t.role === "user" ? "Founder" : "You"}: ${t.text}`);
-  return [...(lines.length ? ["Conversation so far:", ...lines, ""] : []), `Founder: ${text}`].join("\n");
+  const waiting = waitingOn ? [`Waiting for his yes or no: ${waitingOn}`, ""] : [];
+  return [...(lines.length ? ["Conversation so far:", ...lines, ""] : []), ...waiting, `Founder: ${text}`].join("\n");
 }

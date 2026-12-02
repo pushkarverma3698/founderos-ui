@@ -11,6 +11,7 @@ export type Exchange = { said: string; reply: AskReply };
  */
 export function useAsk() {
   const thread = useRef(emptyThread);
+  const pending = useRef<string | undefined>(undefined);
   const [last, setLast] = useState<Exchange>();
 
   const ask = useCallback(async (said: string): Promise<string> => {
@@ -20,13 +21,15 @@ export function useAsk() {
       const res = await fetch(url("/api/ask"), {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: said, history: historyOf(thread.current, now) }),
+        body: JSON.stringify({ text: said, history: historyOf(thread.current, now), pending: pending.current }),
       });
       reply = AskReplySchema.parse(await res.json());
     } catch {
       // allow-failopen: an unreachable BFF becomes a spoken line, so the orb never goes silent
       reply = { text: "I couldn't reach the server." };
     }
+    // The card the orb just read back waits for his next line; any reply without one means it ran, was dropped or never existed.
+    pending.current = reply.card?.cardId;
     thread.current = addTurn(addTurn(thread.current, { role: "user", text: said }, now), { role: "assistant", text: reply.text }, Date.now());
     setLast({ said, reply });
     return reply.text;

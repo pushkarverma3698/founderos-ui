@@ -65,6 +65,12 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     if (!(await tracker.projects()).some((p) => p.project === id)) throw new InvalidInputError(`unknown project ${id}`);
   }
 
+  async function repoOf(id: string): Promise<string> {
+    const p = (await tracker.projects()).find((x) => x.project === id);
+    if (!p) throw new InvalidInputError(`unknown project ${id}`);
+    return p.repo;
+  }
+
   async function listProjects(): Promise<Project[]> {
     const [projects, open, notes] = await Promise.all([tracker.projects(), waiting(), routines.lastNotes()]);
     return Promise.all(
@@ -195,6 +201,26 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
         await tracker.unblock(ref.project, ref.task, { note: action.text });
       }
       applied.set(id, { ...d, status: "done" });
+    },
+    async prHead(projectId: string, pr: number): Promise<string> {
+      const repo = await repoOf(projectId);
+      try {
+        return await github.prHead(repo, pr);
+      } catch {
+        throw new InvalidInputError(`I can't find PR ${pr} on ${projectId}`);
+      }
+    },
+    /** Runs only from a card he said yes to. Green CI at the pinned head first: the founder's merge rule, not a prompt. */
+    async mergePr(projectId: string, pr: number, headSha: string) {
+      const repo = await repoOf(projectId);
+      const state = await github.ciState(repo, headSha);
+      if (state !== "green") throw new InvalidInputError(`CI is ${state === "red" ? "red" : "not green yet"} on PR ${pr}, so I did not merge it`);
+      try {
+        return { merged: true as const, sha: await github.merge(repo, pr, headSha) };
+      } catch (err) {
+        const why = String((err as { stderr?: unknown }).stderr ?? (err as Error).message ?? err).split("\n").find((l) => l.trim()) ?? "unknown error";
+        throw new InvalidInputError(`GitHub refused the merge: ${why.trim()}`);
+      }
     },
     async parkTask(projectId: string, taskId: string): Promise<void> {
       await knownProject(projectId);
