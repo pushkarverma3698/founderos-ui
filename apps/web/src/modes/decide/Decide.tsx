@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Orb } from "../../components/Orb.js";
 import { voiceLabel } from "../../components/orbState.js";
-import { parseIntent } from "../../voice/intents.js";
+import { parseIntent } from "@founderos/contract";
 import { useVoice } from "../../voice/useVoice.js";
 import { detailLines, swipeChoice } from "./describe.js";
 import { decideVoice } from "./voiceIntent.js";

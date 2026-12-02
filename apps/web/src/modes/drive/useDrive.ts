@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BriefSchema, type Decision } from "@founderos/contract";
-import { parseIntent } from "../../voice/intents.js";
+import { BriefSchema, parseIntent, type Decision } from "@founderos/contract";
 import { listen } from "../../voice/listen.js";
 import { speak, stopSpeaking } from "../../voice/speak.js";
 import { spokenBrief } from "../brief/briefText.js";

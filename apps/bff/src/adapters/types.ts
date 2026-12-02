@@ -16,6 +16,12 @@ export interface Adapter {
   createIdea(draft: IdeaDraft): Promise<IdeaCreated>;
   /** Starts the project's routine, or says it is already running. */
   startRoutine(projectId: string): Promise<RoutineStart>;
+  /** Optional: a feature an adapter may lack; the command handler answers 501 when it is missing. */
+  parkTask?(projectId: string, taskId: string): Promise<void>;
+  /** Asks CI to run again on the project's base branch. */
+  rerunCi?(projectId: string): Promise<{ projectId: string; state: "started" }>;
+  /** The head commit of a PR, so a tier-3 card can pin what the founder saw. */
+  prHead?(projectId: string, pr: number): Promise<string>;
   /** Returns the unsubscribe function. */
   subscribe(listener: (event: Event) => void): () => void;
 }

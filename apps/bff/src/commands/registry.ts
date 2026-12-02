@@ -1,0 +1,60 @@
+import {
+  channelAllowed,
+  CommandRequestSchema,
+  COMMANDS,
+  parseCommandText,
+  type CommandId,
+  type CommandResult,
+} from "@founderos/contract";
+import type { Deps } from "../routes/deps.js";
+import { answer, later, takeDefault } from "./decisions.js";
+import { brief, status, waiting } from "./reads.js";
+import { makeCard } from "./tap.js";
+import { refuse, type Fail, type Handler, type Out } from "./types.js";
+import { buildNow, fileIdea, park, rerunCi } from "./work.js";
+
+type Raw = (deps: Deps, args: Record<string, unknown>) => Promise<Out>;
+/** Args are already parsed against the command's zod schema, so the cast only restores the type. */
+const raw = <A>(h: Handler<A>): Raw => (d, a) => h(d, a as A);
+
+/** One handler per tier 0-1 command. Tier 2-3 have none: they only ever become a card. */
+export const HANDLERS: Record<Exclude<CommandId, "approve-send" | "merge-pr" | "spend">, Raw> = {
+  brief: raw(async (d, a: { since?: string }) => brief(d, { since: a.since ? new Date(a.since) : undefined })),
+  status: raw(status),
+  waiting: raw(waiting),
+  "take-default": raw(takeDefault),
+  later: raw(later),
+  park: raw(park),
+  answer: raw(answer),
+  "file-idea": raw(fileIdea),
+  "build-now": raw(buildNow),
+  "rerun-ci": raw(rerunCi),
+};
+
+export type RunOut = { ok: true; result: CommandResult; status: 200 | 201 } | Fail;
+
+/** The one door. Parses the request, checks the channel, then runs the handler or builds a card. */
+export async function runCommand(deps: Deps, body: unknown, now: () => number = Date.now): Promise<RunOut> {
+  const req = CommandRequestSchema.safeParse(body);
+  if (!req.success) return refuse(400, req.error.issues[0]?.message ?? "bad request");
+  let id = req.data.id;
+  let args = req.data.args;
+  if (req.data.text !== undefined) {
+    const parsed = parseCommandText(req.data.text);
+    if (!parsed.id) return { ok: true, status: 200, result: { status: "none", message: "I did not catch a command" } };
+    id = parsed.id;
+    args = { ...args, ...parsed.args };
+  }
+  if (!id) return refuse(400, "no command");
+  const def = COMMANDS[id];
+  if (!channelAllowed(id, req.data.channel)) return refuse(403, `${id} is tier ${def.tier}: buttons only, not ${req.data.channel}`);
+  const parsedArgs = def.args.safeParse(args);
+  if (!parsedArgs.success) return refuse(400, `${id}: ${parsedArgs.error.issues.map((i) => `${i.path.join(".") || "args"} ${i.message}`).join("; ")}`);
+  if (def.tier >= 2) {
+    const card = await makeCard(deps, id, parsedArgs.data as Record<string, unknown>, now());
+    return "card" in card ? { ok: true, status: 200, result: { status: "needs_tap", id, tier: def.tier, card: card.card } } : card;
+  }
+  const out = await HANDLERS[id as keyof typeof HANDLERS](deps, parsedArgs.data as Record<string, unknown>);
+  if (!out.ok) return out;
+  return { ok: true, status: out.status ?? 200, result: { status: "ok", id, tier: def.tier, data: out.data } };
+}
