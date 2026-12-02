@@ -3,7 +3,7 @@ import { chipText } from "./orbState.js";
 export type BffStatus = "checking" | "ok" | "down";
 
 /** Wordmark, the "N need you" chip, the BFF status and the Home / Ask links. */
-export function Header({ waiting, status, asking }: { waiting: number | null; status: BffStatus; asking: boolean }) {
+export function Header({ waiting, status, asking, deciding = false }: { waiting: number | null; status: BffStatus; asking: boolean; deciding?: boolean }) {
   return (
     <header className="topbar">
       <div className="topbar__brand">
@@ -20,7 +20,8 @@ export function Header({ waiting, status, asking }: { waiting: number | null; st
           </span>
         )}
         <nav className="nav-mode" aria-label="Mode">
-          <a href="/" aria-current={asking ? undefined : "page"}>Home</a>
+          <a href="/" aria-current={asking || deciding ? undefined : "page"}>Home</a>
+          <a href="/decide" data-testid="nav-decide" aria-current={deciding ? "page" : undefined}>Decide</a>
           <a href="/ask" data-testid="nav-ask" aria-current={asking ? "page" : undefined}>Ask</a>
         </nav>
       </div>
