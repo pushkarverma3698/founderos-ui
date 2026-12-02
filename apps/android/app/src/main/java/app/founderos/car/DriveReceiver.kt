@@ -89,7 +89,7 @@ class DriveReceiver : BroadcastReceiver() {
                     handler.removeCallbacks(timeout)
                     finish(l?.takeIf { DriveEvents.freshEnough(it.time, System.currentTimeMillis()) }?.let { Loc(it.latitude, it.longitude) })
                 }
-            } catch (e: SecurityException) {
+            } catch (e: SecurityException) { // allow-failopen: permission revoked mid-call; no place is stored, never a wrong one
                 handler.removeCallbacks(timeout)
                 finish(null)
             }
@@ -101,11 +101,11 @@ class DriveReceiver : BroadcastReceiver() {
                 lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }
                     .filter { DriveEvents.freshEnough(it.time, now) }
                     .maxByOrNull { it.time }?.let { Loc(it.latitude, it.longitude) }
-            } catch (e: SecurityException) {
+            } catch (e: SecurityException) { // allow-failopen: permission revoked; null means no place is stored
                 null
             }
         }
 
-        private fun <T> safe(f: () -> T): T? = try { f() } catch (e: Exception) { null }
+        private fun <T> safe(f: () -> T): T? = try { f() } catch (e: IllegalArgumentException) { null } // allow-failopen: provider unknown to this phone; treated as not enabled, so no fresh fix is requested
     }
 }
