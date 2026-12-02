@@ -10,6 +10,12 @@ export const EventSchema = z.discriminatedUnion("type", [
     projectId: z.string(),
     pr: z.object({ number: z.number().int().positive(), title: z.string(), url: z.string() }),
   }),
+  z.object({
+    type: z.literal("ci.red"),
+    at: z.string().datetime(),
+    projectId: z.string(),
+    pr: z.object({ number: z.number().int().positive(), title: z.string(), url: z.string() }),
+  }),
   z.object({ type: z.literal("decision.new"), at: z.string().datetime(), decision: DecisionSchema }),
 ]);
 export type Event = z.infer<typeof EventSchema>;

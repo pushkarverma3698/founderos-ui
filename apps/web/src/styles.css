@@ -204,3 +204,16 @@ body {
     animation: none !important;
   }
 }
+
+.push-toggle {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 22px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--c-on-accent, #0b0820);
+  background: var(--c-accent, #9d8cff);
+  cursor: pointer;
+}
+.push-toggle:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
