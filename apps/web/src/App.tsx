@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { HealthSchema } from "@founderos/contract";
 import { Header, type BffStatus } from "./components/Header.js";
+import { CommandPalette } from "./components/CommandPalette.js";
 import { Home } from "./components/Home.js";
 import { useMetrics } from "./components/useMetrics.js";
 import { Ask } from "./modes/ask/Ask.js";
@@ -34,6 +35,7 @@ export function App() {
   if (path === "/drive" || (driveParam && path !== "/watch")) return <Drive />;
   return (
     <div className="shell">
+      <CommandPalette />
       <Header waiting={waiting} status={status} path={path} />
       {path === "/ask" ? <Ask /> : deciding ? <Decide state={decide} /> : path === "/brief" ? <Brief /> : path === "/watch" ? <Watch /> : <Home metrics={metrics} status={status} />}
     </div>

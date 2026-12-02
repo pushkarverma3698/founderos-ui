@@ -3,6 +3,8 @@ import { Orb } from "../../components/Orb.js";
 import { voiceLabel } from "../../components/orbState.js";
 import { parseIntent } from "@founderos/contract";
 import { useVoice } from "../../voice/useVoice.js";
+import { keysBlocked } from "../../components/paletteModel.js";
+import { url } from "../../base.js";
 import { detailLines, swipeChoice } from "./describe.js";
 import { decideVoice } from "./voiceIntent.js";
 import type { Choice, UndoState, useDecisions } from "./useDecisions.js";
@@ -47,15 +49,20 @@ export function Decide({ state }: { state: State }) {
     if (!id) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const el = e.target;
-      if (el instanceof HTMLElement && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
+      if (keysBlocked(e)) return;
       if (e.key === "1" && card?.default) void choose(id, "default");
       else if (e.key === "2") setTyping(true);
-      else if (e.key === "3") void choose(id, "later");
+      else if (e.key === "3" || e.key === "l") void choose(id, "later");
+      else if (e.key === "y" && card?.default) void choose(id, "default");
+      else if (e.key === "u" && undo) void undoLast();
+      else if (e.key === "/") {
+        e.preventDefault();
+        window.location.assign(url("/ask"));
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [id, card?.default, choose]);
+  }, [id, card?.default, choose, undo, undoLast]);
 
   const onDown = (e: PointerEvent) => {
     start.current = { x: e.clientX, y: e.clientY };

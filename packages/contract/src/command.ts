@@ -83,3 +83,47 @@ export const CommandResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("none"), message: z.string() }),
 ]);
 export type CommandResult = z.infer<typeof CommandResultSchema>;
+
+const LABELS: Record<CommandId, string> = {
+  brief: "Brief me",
+  status: "Status",
+  waiting: "What is waiting",
+  "take-default": "Take the default",
+  later: "Later",
+  park: "Park a task",
+  answer: "Answer a decision",
+  "file-idea": "File an idea",
+  "build-now": "Build now",
+  "rerun-ci": "Re-run CI",
+  "approve-send": "Approve a send",
+  "merge-pr": "Merge a PR",
+  spend: "Spend money",
+};
+
+/** One argument a command takes, so a palette can ask for it without knowing zod. */
+export const CommandArgSchema = z.object({ name: z.string(), required: z.boolean(), kind: z.enum(["string", "number"]) });
+export const CommandInfoSchema = z.object({
+  id: CommandIdSchema,
+  label: z.string(),
+  tier: TierSchema,
+  channels: z.array(ChannelSchema),
+  args: z.array(CommandArgSchema),
+});
+export type CommandInfo = z.infer<typeof CommandInfoSchema>;
+export const CommandListSchema = z.object({ commands: z.array(CommandInfoSchema) });
+export type CommandList = z.infer<typeof CommandListSchema>;
+
+/** The registry as plain data, for GET /api/commands. */
+export function listCommands(): CommandList {
+  return {
+    commands: COMMAND_IDS.map((id) => {
+      const shape = (COMMANDS[id].args as z.ZodObject<z.ZodRawShape>).shape;
+      const args = Object.entries(shape).map(([name, t]) => ({
+        name,
+        required: !t.isOptional(),
+        kind: (t instanceof z.ZodOptional ? t.unwrap() : t) instanceof z.ZodNumber ? ("number" as const) : ("string" as const),
+      }));
+      return { id, label: LABELS[id], tier: COMMANDS[id].tier, channels: [...COMMANDS[id].channels], args };
+    }),
+  };
+}
