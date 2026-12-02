@@ -19,8 +19,8 @@ test("palette: Ctrl-K lists the registry, fuzzy search runs a read, a tier 3 com
 
   await page.getByTestId("palette-input").fill("mrg");
   await page.keyboard.press("Enter");
-  await page.getByTestId("palette-arg-projectId").fill("founderos-ui");
-  await page.getByTestId("palette-arg-pr").fill("21");
+  await page.getByTestId("palette-arg-projectId").fill("lantern");
+  await page.getByTestId("palette-arg-pr").fill("12");
   let posts = 0;
   page.on("request", (r) => r.method() === "POST" && r.url().endsWith("/api/commands") && posts++);
   await page.getByTestId("palette-run").click();
