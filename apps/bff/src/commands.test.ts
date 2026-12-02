@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ChannelSchema, COMMANDS, CommandResultSchema, TapCardSchema, type Channel, type CommandId } from "@founderos/contract";
+import { ChannelSchema, CommandListSchema, COMMANDS, CommandResultSchema, TapCardSchema, type Channel, type CommandId } from "@founderos/contract";
 import { createMockAdapter } from "./adapters/mock.js";
 import type { Adapter } from "./adapters/types.js";
 import { createApp } from "./app.js";
@@ -157,5 +157,22 @@ describe("free text", () => {
       expect(r.status).toBe("none");
     }
     for (const s of spies) expect(s).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/commands", () => {
+  it("lists the registry for the palette", async () => {
+    const res = await setup().request("/api/commands");
+    expect(res.status).toBe(200);
+    const { commands } = CommandListSchema.parse(await res.json());
+    expect(commands).toHaveLength(Object.keys(COMMANDS).length);
+  });
+
+  it("a decision with a money reason still takes the default from the button channel (desktop keys), not from voice", async () => {
+    const app = setup();
+    const { decisions } = (await ok(await post(app, { id: "waiting" }))) as { decisions: { id: string; reason: string; default: string }[] };
+    const gated = decisions.find((d) => d.reason !== "other" && d.default && !/^none/i.test(d.default))!;
+    expect((await post(app, { id: "take-default", channel: "voice", args: { decisionId: gated.id } })).status).toBe(403);
+    expect((await post(app, { id: "take-default", channel: "button", args: { decisionId: gated.id } })).status).toBe(200);
   });
 });

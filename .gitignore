@@ -7,3 +7,5 @@ playwright-report
 *.log
 .data
 dist-demo
+apps/android/.gradle
+apps/android/**/build

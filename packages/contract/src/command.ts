@@ -78,8 +78,67 @@ export function checkCard(card: TapCard, now: { at: Date; headSha?: string; amou
 
 export const CommandResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("ok"), id: CommandIdSchema, tier: TierSchema, data: z.unknown() }),
-  z.object({ status: z.literal("needs_tap"), id: CommandIdSchema, tier: TierSchema, card: TapCardSchema }),
+  /** `cardId` is what POST /api/commands/confirm takes: issued and kept by the BFF, single use. */
+  z.object({ status: z.literal("needs_tap"), id: CommandIdSchema, tier: TierSchema, card: TapCardSchema, cardId: z.string().uuid().optional() }),
   /** Free text that matched no command. Nothing ran. */
   z.object({ status: z.literal("none"), message: z.string() }),
 ]);
 export type CommandResult = z.infer<typeof CommandResultSchema>;
+
+/** A tap on a card. Voice and car can never confirm; the BFF checks the channel again against the card's command. */
+export const ConfirmRequestSchema = z.object({ cardId: z.string().min(1), channel: ChannelSchema.default("button") });
+export type ConfirmRequest = z.infer<typeof ConfirmRequestSchema>;
+
+/** "done": the BFF ran it. "handoff": the BFF did nothing; the founder finishes it in FounderOS (sends, real money). */
+export const ConfirmResultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("done"), id: CommandIdSchema, message: z.string() }),
+  z.object({ status: z.literal("handoff"), id: CommandIdSchema, message: z.string(), link: z.string().optional() }),
+]);
+export type ConfirmResult = z.infer<typeof ConfirmResultSchema>;
+
+/** The header only the web app sends on a confirm. Not auth: defence in depth behind Tailscale. */
+export const TAP_HEADER = "X-FounderOS-Tap";
+
+const LABELS: Record<CommandId, string> = {
+  brief: "Brief me",
+  status: "Status",
+  waiting: "What is waiting",
+  "take-default": "Take the default",
+  later: "Later",
+  park: "Park a task",
+  answer: "Answer a decision",
+  "file-idea": "File an idea",
+  "build-now": "Build now",
+  "rerun-ci": "Re-run CI",
+  "approve-send": "Approve a send",
+  "merge-pr": "Merge a PR",
+  spend: "Spend money",
+};
+
+/** One argument a command takes, so a palette can ask for it without knowing zod. */
+export const CommandArgSchema = z.object({ name: z.string(), required: z.boolean(), kind: z.enum(["string", "number"]) });
+export const CommandInfoSchema = z.object({
+  id: CommandIdSchema,
+  label: z.string(),
+  tier: TierSchema,
+  channels: z.array(ChannelSchema),
+  args: z.array(CommandArgSchema),
+});
+export type CommandInfo = z.infer<typeof CommandInfoSchema>;
+export const CommandListSchema = z.object({ commands: z.array(CommandInfoSchema) });
+export type CommandList = z.infer<typeof CommandListSchema>;
+
+/** The registry as plain data, for GET /api/commands. */
+export function listCommands(): CommandList {
+  return {
+    commands: COMMAND_IDS.map((id) => {
+      const shape = (COMMANDS[id].args as z.ZodObject<z.ZodRawShape>).shape;
+      const args = Object.entries(shape).map(([name, t]) => ({
+        name,
+        required: !t.isOptional(),
+        kind: (t instanceof z.ZodOptional ? t.unwrap() : t) instanceof z.ZodNumber ? ("number" as const) : ("string" as const),
+      }));
+      return { id, label: LABELS[id], tier: COMMANDS[id].tier, channels: [...COMMANDS[id].channels], args };
+    }),
+  };
+}

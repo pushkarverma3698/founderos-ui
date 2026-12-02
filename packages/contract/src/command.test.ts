@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkCard, parseCommandText, COMMANDS, type TapCard } from "./index.js";
+import { checkCard, listCommands, parseCommandText, COMMANDS, type TapCard } from "./index.js";
 
 const card: TapCard = {
   commandId: "merge-pr",
@@ -37,4 +37,18 @@ describe("parseCommandText", () => {
     }
   });
   it("returns none for noise", () => expect(parseCommandText("blah blah").id).toBeUndefined());
+});
+
+describe("listCommands", () => {
+  it("lists every registry command with tier, channels and typed args", () => {
+    const { commands } = listCommands();
+    expect(commands.map((c) => c.id).sort()).toEqual(Object.keys(COMMANDS).sort());
+    const merge = commands.find((c) => c.id === "merge-pr")!;
+    expect(merge.tier).toBe(3);
+    expect(merge.args).toEqual([
+      { name: "projectId", required: true, kind: "string" },
+      { name: "pr", required: true, kind: "number" },
+    ]);
+    expect(commands.find((c) => c.id === "brief")!.args[0]).toEqual({ name: "since", required: false, kind: "string" });
+  });
 });

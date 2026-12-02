@@ -24,6 +24,7 @@ export function applyEvent(s: WatchState, e: Event): WatchState {
   if (e.type === "decision.new") {
     return s.decisions.some((d) => d.id === e.decision.id) ? s : { ...s, decisions: [...s.decisions, e.decision] };
   }
+  if (e.type !== "merge") return s; // ci.red is not a merge; the Watch scene has no row for it yet
   if (s.merged.some((m) => m.projectId === e.projectId && m.pr.number === e.pr.number)) return s;
   return {
     ...s,

@@ -45,7 +45,7 @@ async function gatedForChannel(deps: Deps, id: CommandId, args: Record<string, u
 export type RunOut ={ ok: true; result: CommandResult; status: 200 | 201 } | Fail;
 
 /** The one door. Parses the request, checks the channel, then runs the handler or builds a card. */
-export async function runCommand(deps: Deps, body: unknown, now: () => number = Date.now): Promise<RunOut> {
+export async function runCommand(deps: Deps, body: unknown, now: () => number = Date.now, user = ""): Promise<RunOut> {
   const req = CommandRequestSchema.safeParse(body);
   if (!req.success) return refuse(400, req.error.issues[0]?.message ?? "bad request");
   let id = req.data.id;
@@ -65,7 +65,9 @@ export async function runCommand(deps: Deps, body: unknown, now: () => number = 
     return refuse(403, `${id} on a money, send or secret decision: buttons only, not ${req.data.channel}`);
   if (def.tier >= 2) {
     const card = await makeCard(deps, id, parsedArgs.data as Record<string, unknown>, now());
-    return "card" in card ? { ok: true, status: 200, result: { status: "needs_tap", id, tier: def.tier, card: card.card } } : card;
+    if (!("card" in card)) return card;
+    const cardId = deps.cards.issue(card.card, user, req.data.channel, now());
+    return { ok: true, status: 200, result: { status: "needs_tap", id, tier: def.tier, card: card.card, cardId } };
   }
   const out = await HANDLERS[id as keyof typeof HANDLERS](deps, parsedArgs.data as Record<string, unknown>);
   if (!out.ok) return out;

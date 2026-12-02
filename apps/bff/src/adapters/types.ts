@@ -22,6 +22,10 @@ export interface Adapter {
   rerunCi?(projectId: string): Promise<{ projectId: string; state: "started" }>;
   /** The head commit of a PR, so a tier-3 card can pin what the founder saw. */
   prHead?(projectId: string, pr: number): Promise<string>;
+  /** Lands the PR only if its head is still `headSha` (GitHub's match-head-commit guard). Missing: confirm answers 501. */
+  mergePr?(projectId: string, pr: number, headSha: string): Promise<{ merged: true; sha: string }>;
+  /** Records a spend. Only the mock has one; the live adapter never moves money, so confirm hands off to FounderOS. */
+  recordSpend?(what: string, amount: number): Promise<{ recorded: true }>;
   /** Returns the unsubscribe function. */
   subscribe(listener: (event: Event) => void): () => void;
 }

@@ -13,7 +13,8 @@ export default defineConfig({
   testDir: "e2e",
   reporter: "list",
   workers: 1, // phone and desktop share one mock BFF, so decisions must be taken one project at a time
-  use: { baseURL: `http://localhost:${webPort}` },
+  // Workers off by default: requests a worker makes bypass page.route, so the mocked-queue specs would hit the real BFF. offline.spec turns them on.
+  use: { baseURL: `http://localhost:${webPort}`, serviceWorkers: "block" },
   projects: [
     { name: "phone", use: { viewport: { width: 390, height: 844 } } },
     { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },

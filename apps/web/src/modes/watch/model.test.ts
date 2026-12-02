@@ -13,6 +13,12 @@ const merge = (n: number): Event => ({ type: "merge", at, projectId: "lantern", 
 const base: WatchState = { ...emptyState, projects: [project] };
 
 describe("watch model", () => {
+  it("a ci.red run event is ignored and has no pr", () => {
+    const red: Event = { type: "ci.red", at, projectId: "lantern", runId: 9, run: { title: "CI on beta", url: "https://example.invalid/r" } };
+    expect(parseFrame(JSON.stringify(red))?.type).toBe("ci.red");
+    expect(applyEvent(base, red)).toBe(base);
+  });
+
   it("one merge event is one pulse, and a replayed merge is not a second", () => {
     const once = applyEvent(base, merge(7));
     expect(once.merges).toBe(1);

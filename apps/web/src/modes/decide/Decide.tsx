@@ -3,7 +3,10 @@ import { Orb } from "../../components/Orb.js";
 import { voiceLabel } from "../../components/orbState.js";
 import { parseIntent } from "@founderos/contract";
 import { useVoice } from "../../voice/useVoice.js";
-import { detailLines, swipeChoice } from "./describe.js";
+import { keysBlocked } from "../../components/paletteModel.js";
+import { url } from "../../base.js";
+import { detailLines, linkHref, swipeChoice } from "./describe.js";
+import { DetailLine } from "./DetailLine.js";
 import { decideVoice } from "./voiceIntent.js";
 import type { Choice, UndoState, useDecisions } from "./useDecisions.js";
 import "./decide.css";
@@ -31,7 +34,7 @@ function UndoBar({ undo, onUndo, onExpire }: { undo: UndoState; onUndo: () => vo
 
 /** Decide mode: one waiting decision in the conversation, three buttons in the answer slot, a 10 s undo. */
 export function Decide({ state }: { state: State }) {
-  const { queue, undo, error, choose, undoLast, clearUndo } = state;
+  const { queue, queued, offline, undo, error, choose, undoLast, clearUndo } = state;
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const start = useRef<{ x: number; y: number } | undefined>(undefined);
@@ -47,15 +50,20 @@ export function Decide({ state }: { state: State }) {
     if (!id) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const el = e.target;
-      if (el instanceof HTMLElement && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
+      if (keysBlocked(e)) return;
       if (e.key === "1" && card?.default) void choose(id, "default");
       else if (e.key === "2") setTyping(true);
-      else if (e.key === "3") void choose(id, "later");
+      else if (e.key === "3" || e.key === "l") void choose(id, "later");
+      else if (e.key === "y" && card?.default) void choose(id, "default");
+      else if (e.key === "u" && undo) void undoLast();
+      else if (e.key === "/") {
+        e.preventDefault();
+        window.location.assign(url("/ask"));
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [id, card?.default, choose]);
+  }, [id, card?.default, choose, undo, undoLast]);
 
   const onDown = (e: PointerEvent) => {
     start.current = { x: e.clientX, y: e.clientY };
@@ -85,7 +93,7 @@ export function Decide({ state }: { state: State }) {
           <>
             <h1 className="home__headline" data-testid="question" key={card.id}>{card.question}</h1>
             {detailLines(card, now).map((l, i) => (
-              <p className="home__detail" data-testid={i === 0 ? "card-meta" : i === 1 ? "card-default" : "card-why"} key={i}>{l}</p>
+              <p className="home__detail" data-testid={i === 0 ? "card-meta" : i === 1 ? "card-default" : "card-why"} key={i}><DetailLine line={l} href={linkHref(card)} /></p>
             ))}
           </>
         ) : (
@@ -94,6 +102,11 @@ export function Decide({ state }: { state: State }) {
         {voice.heard && <p className="home__detail" data-testid="heard">You said “{voice.heard}”</p>}
         {(error ?? voice.problem) && <p className="home__detail decide__error" role="alert">{error ?? voice.problem}</p>}
       </section>
+      {(queued > 0 || offline) && (
+        <p className="home__detail decide__queued" data-testid="queued" role="status">
+          {queued > 0 ? `${queued} queued · sends when you are back online` : "Offline · showing the last state"}
+        </p>
+      )}
       <div className="home__slot decide__slot" data-testid="answer-slot">
         {card && !typing && (
           <>

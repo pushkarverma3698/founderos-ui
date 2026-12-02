@@ -3,6 +3,7 @@ import { HealthSchema } from "@founderos/contract";
 import { tailscaleAuth } from "./auth.js";
 import { createAdapter } from "./adapters/index.js";
 import type { Adapter } from "./adapters/types.js";
+import { createCardStore, type CardStore } from "./commands/cards.js";
 import { createDecisionService } from "./decisions.js";
 import { jsonOnlyWrites } from "./json-only.js";
 import { createMetricsStore, withMetrics, type MetricsStore } from "./metrics.js";
@@ -15,6 +16,8 @@ import { metricsRoutes } from "./routes/metrics.js";
 import { pushRoutes, type PushDeps } from "./routes/push.js";
 import { projectRoutes } from "./routes/projects.js";
 import { createSeenStore, type SeenStore } from "./seen.js";
+import { createTripStore, type TripStore } from "./trips.js";
+import { tripRoutes } from "./routes/trips.js";
 import { mountStatic } from "./static.js";
 
 export interface AppOptions {
@@ -24,8 +27,12 @@ export interface AppOptions {
   webDist?: string;
   /** Where decision timings are kept. Defaults to an in-memory store. */
   metrics?: MetricsStore;
+  /** Where issued tap cards are kept. Defaults to a bounded in-memory store. */
+  cards?: CardStore;
   /** Where each user's "last seen" Brief time is kept. Defaults to memory. */
   seen?: SeenStore;
+  /** Where the phone's drive log is kept. Defaults to memory. */
+  trips?: TripStore;
   /** Web Push wiring. Undefined leaves the push routes unmounted. */
   push?: PushDeps;
 }
@@ -40,9 +47,9 @@ export function createApp(
   app.use("*", jsonOnlyWrites);
   const metrics = opts.metrics ?? createMetricsStore();
   const adapter = withMetrics(rawAdapter, metrics);
-  const deps = { adapter, decisions: decisions ?? createDecisionService(adapter), metrics, seen: opts.seen ?? createSeenStore() };
+  const deps = { adapter, decisions: decisions ?? createDecisionService(adapter), metrics, seen: opts.seen ?? createSeenStore(), trips: opts.trips ?? createTripStore(), cards: opts.cards ?? createCardStore() };
   app.get("/api/health", (c) => c.json(HealthSchema.parse(opts.push ? { ok: true, push: opts.push.publicKey ? "on" : "off" } : { ok: true })));
-  for (const mount of [briefRoutes, commandRoutes, decisionRoutes, projectRoutes, ideaRoutes, eventRoutes, metricsRoutes]) app.route("/", mount(deps));
+  for (const mount of [briefRoutes, commandRoutes, decisionRoutes, projectRoutes, ideaRoutes, eventRoutes, metricsRoutes, tripRoutes]) app.route("/", mount(deps));
   if (opts.push) app.route("/", pushRoutes(opts.push));
   if (opts.webDist) mountStatic(app, opts.webDist);
   return app;

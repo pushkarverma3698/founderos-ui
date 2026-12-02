@@ -42,7 +42,9 @@ function describe(event: Event): { id: string; row: Omit<Row, "queuedAt"> } | un
     return { id: `decision:${d.id}`, row: { kind: "decision", text: d.title, url: "/decide" } };
   }
   if (event.type === "ci.red") {
-    const { pr } = event;
+    const { pr, run } = event;
+    if (event.runId !== undefined && run) return { id: `ci:${event.projectId}:run:${event.runId}`, row: { kind: "ci", text: `CI red: ${run.title}`, url: run.url } };
+    if (!pr) return undefined;
     return { id: `ci:${event.projectId}:${pr.number}`, row: { kind: "ci", text: `CI red on #${pr.number} ${pr.title}`, url: pr.url } };
   }
   return undefined;

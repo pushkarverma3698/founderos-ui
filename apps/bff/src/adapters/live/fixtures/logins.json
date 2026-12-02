@@ -1,0 +1,6 @@
+[
+ { "account": "main", "expiresAt": "2026-12-05T06:00:00Z", "renew": "claude /login" },
+ { "account": "alt", "expiresAt": "2026-12-20T06:00:00Z" },
+ { "account": "alt2", "expiresAt": "2026-12-01T18:00:00Z" },
+ { "account": "bad name; rm", "expiresAt": "2026-12-03T00:00:00Z" }
+]
