@@ -11,6 +11,7 @@ const dataDir = mkdtempSync(join(tmpdir(), "founderos-e2e-"));
 export default defineConfig({
   testDir: "e2e",
   reporter: "list",
+  workers: 1, // phone and desktop share one mock BFF, so decisions must be taken one project at a time
   use: { baseURL: `http://localhost:${webPort}` },
   projects: [
     { name: "phone", use: { viewport: { width: 390, height: 844 } } },
