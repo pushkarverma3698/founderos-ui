@@ -38,13 +38,13 @@ export function createGithub(exec: Exec, logOnce: LogOnce) {
         return "none";
       }
     },
-    /** Completed runs on one branch that ended red, newest first. Throws on an unreadable repo so the caller can retry next poll. */
-    async failedRuns(repo: string, branch: string): Promise<FailedRun[]> {
-      const body = await get(`repos/${repo}/actions/runs?branch=${encodeURIComponent(branch)}&status=completed&per_page=30`);
+    /** Completed runs that ended red on any of `branches`, newest first. One call per repo whatever the branch count. Throws on an unreadable repo so the caller can retry next poll. */
+    async failedRuns(repo: string, branches: string[]): Promise<FailedRun[]> {
+      const body = await get(`repos/${repo}/actions/runs?status=completed&per_page=100`);
       const out: FailedRun[] = [];
       for (const r of isRecord(body) && Array.isArray(body.workflow_runs) ? body.workflow_runs : []) {
-        if (isRecord(r) && typeof r.id === "number" && typeof r.conclusion === "string" && FAILED.has(r.conclusion) && r.conclusion !== "cancelled" && typeof r.html_url === "string" && typeof r.updated_at === "string") {
-          out.push({ id: r.id, name: typeof r.name === "string" ? r.name : "CI", url: r.html_url, branch, completedAt: r.updated_at });
+        if (isRecord(r) && typeof r.head_branch === "string" && branches.includes(r.head_branch) && typeof r.id === "number" && typeof r.conclusion === "string" && FAILED.has(r.conclusion) && r.conclusion !== "cancelled" && typeof r.html_url === "string" && typeof r.updated_at === "string") {
+          out.push({ id: r.id, name: typeof r.name === "string" ? r.name : "CI", url: r.html_url, branch: r.head_branch, completedAt: r.updated_at });
         }
       }
       return out;

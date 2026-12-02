@@ -11,7 +11,7 @@ const POLL = 1000;
 function setup() {
   const fake = createFakeExec();
   const events: Event[] = [];
-  const adapter = createLiveAdapter({ exec: fake.exec, now: () => START, pollMs: POLL });
+  const adapter = createLiveAdapter({ exec: fake.exec, now: () => START, pollMs: POLL, ciPollMs: POLL });
   return { fake, events, adapter };
 }
 
