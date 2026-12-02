@@ -40,3 +40,5 @@
   animation: rise var(--m-duration) var(--m-ease) both;
 }
 .decide__undo button { flex: none; min-height: 44px; padding: 0 18px; }
+
+.decide__orb .orb { --s: clamp(130px, 20dvh, 190px); }

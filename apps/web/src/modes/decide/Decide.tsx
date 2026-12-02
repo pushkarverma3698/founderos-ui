@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { Orb } from "../../components/Orb.js";
+import { voiceLabel } from "../../components/orbState.js";
+import { parseIntent } from "../../voice/intents.js";
+import { useVoice } from "../../voice/useVoice.js";
 import { detailLines, swipeChoice } from "./describe.js";
+import { decideVoice } from "./voiceIntent.js";
 import type { Choice, UndoState, useDecisions } from "./useDecisions.js";
 import "./decide.css";
 
@@ -63,6 +68,13 @@ export function Decide({ state }: { state: State }) {
     if (c) void choose(card.id, c as Choice);
   };
 
+  const voice = useVoice(async (said) => {
+    const action = decideVoice(card, parseIntent(said), undo !== undefined, Date.now());
+    if (action.kind === "say") return action.text;
+    if (action.kind === "undo") await undoLast();
+    else await choose(card!.id, action.choice, action.text);
+  });
+
   const now = Date.now();
   return (
     <main className="home decide" data-testid="decide">
@@ -79,7 +91,8 @@ export function Decide({ state }: { state: State }) {
         ) : (
           <h1 className="home__headline" data-testid="empty">Nothing needs you</h1>
         )}
-        {error && <p className="home__detail decide__error" role="alert">{error}</p>}
+        {voice.heard && <p className="home__detail" data-testid="heard">You said “{voice.heard}”</p>}
+        {(error ?? voice.problem) && <p className="home__detail decide__error" role="alert">{error ?? voice.problem}</p>}
       </section>
       <div className="home__slot decide__slot" data-testid="answer-slot">
         {card && !typing && (
@@ -104,6 +117,12 @@ export function Decide({ state }: { state: State }) {
           </form>
         )}
       </div>
+      {voice.supported && (
+        <div className="home__orb decide__orb">
+          <Orb state={voice.state} onClick={() => void voice.tap()} />
+        </div>
+      )}
+      {voice.supported && <p className="home__label" data-testid="orb-label" aria-live="polite">{voiceLabel(voice.state)}</p>}
       <div className="decide__bottom">{undo && <UndoBar undo={undo} onUndo={() => void undoLast()} onExpire={clearUndo} />}</div>
     </main>
   );

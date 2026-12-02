@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { IdeaCreatedSchema, IdeaPreviewSchema, RoutineStartSchema } from "@founderos/contract";
 import type { IdeaCreated, IdeaPreview, IdeaType, RoutineStart } from "@founderos/contract";
+import { Orb } from "../../components/Orb.js";
+import { voiceLabel } from "../../components/orbState.js";
+import { useVoice } from "../../voice/useVoice.js";
 import "./ask.css";
 
 const TYPES: IdeaType[] = ["feature", "bug", "improvement", "chore"];
@@ -12,7 +15,7 @@ async function send<T>(path: string, body: unknown, parse: (v: unknown) => T): P
   return parse(json);
 }
 
-/** Ask mode: type an idea, check the card, file it, optionally start the project's routine. Voice comes in T-11. */
+/** Ask mode: type an idea, check the card, file it, optionally start the project's routine. The orb dictates the idea into the box. */
 export function Ask() {
   const [text, setText] = useState("");
   const [draft, setDraft] = useState<IdeaPreview>();
@@ -20,6 +23,13 @@ export function Ask() {
   const [started, setStarted] = useState<RoutineStart>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+
+  const voice = useVoice((said) => {
+    setText(said);
+    setDraft(undefined);
+    setCreated(undefined);
+    setStarted(undefined);
+  });
 
   async function run(step: () => Promise<void>): Promise<void> {
     setBusy(true);
@@ -52,6 +62,12 @@ export function Ask() {
       <section className="card ask__card" data-testid="ask">
         <p className="card__eyebrow">Ask</p>
         <h1 className="card__title">New idea</h1>
+        {voice.supported && (
+          <div className="ask__orb">
+            <Orb state={voice.state} onClick={() => void voice.tap()} />
+            <p className="home__label" data-testid="orb-label" aria-live="polite">{voice.problem ?? voiceLabel(voice.state)}</p>
+          </div>
+        )}
         <label className="ask__label" htmlFor="idea-text">What should get built?</label>
         <textarea id="idea-text" data-testid="idea-text" className="ask__field" rows={3} value={text} onChange={(e) => setText(e.target.value)} />
         <button type="button" className="ask__btn" data-testid="preview" disabled={busy || !text.trim()} onClick={() => void preview()}>Preview</button>
