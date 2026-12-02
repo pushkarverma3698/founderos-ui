@@ -76,11 +76,10 @@ class Bff(private val baseUrl: String) {
     private fun post(path: String, json: String?): Outcome {
         val c = open(path, "POST")
         return try {
-            if (json != null) {
-                c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json")
-                c.outputStream.use { it.write(json.toByteArray()) }
-            }
+            // The BFF answers 415 to any write that is not application/json, so a bodiless POST (undo) still sends "{}".
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(bodyOf(json).toByteArray()) }
             val code = c.responseCode
             if (code in 200..299) {
                 Outcome(true, code)
@@ -102,4 +101,9 @@ class Bff(private val baseUrl: String) {
             connectTimeout = 8000
             readTimeout = 8000
         }
+
+    companion object {
+        /** What a POST sends: the given JSON, or an empty object so the request is still application/json. */
+        fun bodyOf(json: String?): String = json ?: "{}"
+    }
 }
