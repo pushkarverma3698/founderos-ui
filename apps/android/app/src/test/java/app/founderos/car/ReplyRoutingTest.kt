@@ -73,7 +73,7 @@ class ReplyRoutingTest {
 
     @Test fun undoStaysOnTheDecisionRoute() {
         Reply.run(bff(), "d-1", "undo")
-        assertEquals(listOf("POST /api/decisions/d-1/undo"), calls)
+        assertEquals(listOf("POST /api/decisions/d-1/undo {}"), calls)
     }
 
     @Test fun aGatedRefusalReadsBackTheThumbLine() {
