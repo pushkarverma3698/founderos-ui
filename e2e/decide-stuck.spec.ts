@@ -6,6 +6,8 @@ type Row = { id: string; status: string; kind?: string; askedAt: string };
 test("decide: a stuck PR shows with its reason and default, ranked by age, counted in the chip", async ({ page }, info) => {
   const list = async (): Promise<Row[]> => ((await (await page.request.get(`${demo}/api/decisions`)).json()) as { decisions: Row[] }).decisions;
   await page.goto(`${demo}/`);
+  // Home's first API calls race for the session cookie (static files set none); let them settle so the "later" posts land in the session the page keeps.
+  await page.waitForLoadState("networkidle");
   const waiting = (await list()).filter((d) => d.status === "waiting").sort((a, b) => a.askedAt.localeCompare(b.askedAt));
   const stuck = waiting.find((d) => d.kind === "stuck-pr");
   expect(stuck).toBeTruthy();
