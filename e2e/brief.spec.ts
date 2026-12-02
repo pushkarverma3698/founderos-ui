@@ -21,6 +21,9 @@ test("brief: per-project lines, read aloud through the orb, mark seen", async ({
   await expect(page.getByTestId("brief-since")).toBeVisible();
   const first = page.getByTestId("brief-project").first();
   await expect(first.getByTestId("brief-headline")).not.toBeEmpty();
+  // The 24 h default shows what moved, not only a standing red CI.
+  await expect(page.getByTestId("pr-link").first()).toBeVisible();
+  await expect(page.getByTestId("decide-link").first()).toBeVisible();
   expect(await page.getByTestId("answer-slot").boundingBox().then((b) => b?.height)).toBe(64);
   await expect(page.getByTestId("mark-seen")).toBeVisible();
   await expect(page.getByTestId("orb-label")).toHaveText("Tap the orb to read aloud");
