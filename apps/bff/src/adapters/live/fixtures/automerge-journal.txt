@@ -1,0 +1,31 @@
+-- Journal begins --
+2026-12-01T01:47:10+0000 host pr-automerge[1402695]: pr-automerge: acme/tidewater#9: merge state UNSTABLE
+2026-12-01T20:47:03+0000 host pr-automerge[1402695]: pr-automerge: acme/lantern#1404: draft
+2026-12-01T20:47:05+0000 host pr-automerge[1402695]: pr-automerge: acme/harbor#65: green but token-guard: merge refused: PR 65 body lacks: Not verified. Fix it with gh pr edit --body-file <file> first.
+2026-12-01T20:47:07+0000 host pr-automerge[1402695]: pr-automerge: acme/quill#16: draft
+2026-12-01T20:47:09+0000 host pr-automerge[1402695]: pr-automerge: acme/quill#12: merge state UNSTABLE
+2026-12-01T20:47:10+0000 host pr-automerge[1402695]: pr-automerge: acme/tidewater#7: checks not all green
+2026-12-01T21:47:03+0000 host pr-automerge[1402695]: pr-automerge: acme/lantern#1404: draft
+2026-12-01T21:47:05+0000 host pr-automerge[1402695]: pr-automerge: acme/harbor#65: green but token-guard: merge refused: PR 65 body lacks: Not verified. Fix it with gh pr edit --body-file <file> first.
+2026-12-01T21:47:07+0000 host pr-automerge[1402695]: pr-automerge: acme/quill#16: draft
+2026-12-01T21:47:09+0000 host pr-automerge[1402695]: pr-automerge: acme/quill#12: merge state UNSTABLE
+2026-12-01T21:47:10+0000 host pr-automerge[1402695]: pr-automerge: acme/tidewater#7: checks not all green
+2026-12-01T22:47:03+0000 host pr-automerge[1402695]: pr-automerge: acme/lantern#1404: draft
+2026-12-01T22:47:05+0000 host pr-automerge[1402695]: pr-automerge: acme/harbor#65: green but token-guard: merge refused: PR 65 body lacks: Not verified. Fix it with gh pr edit --body-file <file> first.
+2026-12-01T22:47:07+0000 host pr-automerge[1402695]: pr-automerge: acme/quill#16: draft
+2026-12-01T22:47:09+0000 host pr-automerge[1402695]: pr-automerge: acme/quill#12: merge state UNSTABLE
+2026-12-01T22:47:11+0000 host pr-automerge[1402695]: pr-automerge: acme/tidewater#9: checks not all green
+2026-12-01T23:47:03+0000 host pr-automerge[1402695]: pr-automerge: acme/lantern#1404: draft
+2026-12-01T23:47:05+0000 host pr-automerge[1402695]: pr-automerge: acme/harbor#65: green but token-guard: merge refused: PR 65 body lacks: Not verified. Fix it with gh pr edit --body-file <file> first.
+2026-12-01T23:47:07+0000 host pr-automerge[1402695]: pr-automerge: acme/quill#16: draft
+2026-12-01T23:47:09+0000 host pr-automerge[1402695]: pr-automerge: acme/lantern#1417: merge state UNSTABLE
+2026-12-01T23:47:11+0000 host pr-automerge[1402695]: pr-automerge: acme/quill#12: merged (--merge --match-head-commit a23c79a884ce59172393cc6731fcaff37daa96f3)
+2026-12-02T00:47:03+0000 host pr-automerge[1402695]: pr-automerge: acme/lantern#1404: draft
+2026-12-02T00:47:05+0000 host pr-automerge[1402695]: pr-automerge: acme/harbor#65: green but token-guard: merge refused: PR 65 body lacks: Not verified. Fix it with gh pr edit --body-file <file> first.
+2026-12-02T00:47:07+0000 host pr-automerge[1402695]: pr-automerge: acme/quill#16: draft
+2026-12-02T00:47:09+0000 host pr-automerge[1402695]: pr-automerge: acme/lantern#1417: merge state UNSTABLE
+2026-12-02T01:47:03+0000 host pr-automerge[1402695]: pr-automerge: acme/lantern#1404: draft
+2026-12-02T01:47:05+0000 host pr-automerge[1402695]: pr-automerge: acme/harbor#65: green but token-guard: merge refused: PR 65 body lacks: Not verified. Fix it with gh pr edit --body-file <file> first.
+2026-12-02T01:47:07+0000 host pr-automerge[1402695]: pr-automerge: acme/quill#16: draft
+2026-12-02T01:47:09+0000 host pr-automerge[1402695]: pr-automerge: acme/lantern#1417: merge state UNSTABLE
+not a journal line

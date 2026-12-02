@@ -58,7 +58,41 @@ const ROWS: ReadonlyArray<Row> = [
   ["pinwheel", 46, "Analytics script", "Load the analytics script site-wide?", "Only on the pricing page", "other", true, 1600],
 ];
 
+/** Items that wait on him without a tracker row: a PR pr-automerge keeps refusing, a login about to expire. Invented. */
+function waitingItems(now: number): Decision[] {
+  const base = { reason: "other", reversible: true, status: "waiting" } as const;
+  return [
+    {
+      ...base,
+      id: "pr-harbor-65",
+      projectId: "harbor",
+      taskId: "PR #65",
+      title: "PR #65 is stuck",
+      question: 'PR #65 on harbor will not merge. Its description is missing the "Not verified" line.',
+      default: 'Fix the PR body: add the "Not verified" line',
+      askedAt: new Date(now - 1000 * MIN).toISOString(),
+      kind: "stuck-pr",
+      url: "https://example.invalid/harbor/pull/65",
+    },
+    {
+      ...base,
+      id: "login-main",
+      projectId: "agents",
+      taskId: "main login",
+      title: "main login expires in 3 days",
+      question: "The main Claude login expires in 3 days.",
+      default: "Renew it: run /login for the main account",
+      askedAt: new Date(now - 800 * MIN).toISOString(),
+      kind: "login",
+    },
+  ];
+}
+
 export function buildDecisions(now: number): Decision[] {
+  return [...buildRows(now), ...waitingItems(now)];
+}
+
+function buildRows(now: number): Decision[] {
   return ROWS.map(([projectId, task, title, question, fallback, reason, reversible, ageMin, done], i) => ({
     id: `d-${String(i + 1).padStart(3, "0")}`,
     projectId,

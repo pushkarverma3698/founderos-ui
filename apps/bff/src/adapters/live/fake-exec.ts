@@ -4,7 +4,7 @@ import type { Exec } from "./exec.js";
 const fx = (name: string): string => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 
 /** Replays recorded shapes with invented values. Anything that is not a read is recorded in `writes`, never run. */
-export function createFakeExec(): { exec: Exec; writes: string[][]; calls: string[][] } {
+export function createFakeExec(opts: { journal?: string } = {}): { exec: Exec; writes: string[][]; calls: string[][] } {
   const writes: string[][] = [];
   const calls: string[][] = [];
   const unblocked = new Set<string>();
@@ -16,6 +16,7 @@ export function createFakeExec(): { exec: Exec; writes: string[][]; calls: strin
     const key = call.join(" ");
     // A write unblocks the row, as the real tracker would, so the next read no longer lists it.
     const open = (project: string, task: string): boolean => !unblocked.has(`${project} ${task}`);
+    if (file === "journalctl") return opts.journal ?? "";
     if (key === "tracker needs --json") {
       const lines: unknown = JSON.parse(fx("needs.json"));
       return JSON.stringify((Array.isArray(lines) ? lines : []).filter((l) => typeof l !== "string" || ![...unblocked].some((u) => l.startsWith(`${u} |`))));
