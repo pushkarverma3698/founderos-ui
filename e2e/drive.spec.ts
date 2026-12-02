@@ -146,4 +146,6 @@ test("drive: End drive says what was decided on this drive, once, and the next B
   await page.goto("/brief");
   await expect(page.getByTestId("brief-drive")).toContainText(/^This drive: 1 answered \(1 took the default\), 1 parked/);
   await page.screenshot({ path: `e2e-screenshots/drive-end-brief-${info.project.name}.png` });
+  // The mock BFF is shared by every spec: give the held choice back so the Decide specs still see a full queue.
+  expect((await request.post(`/api/decisions/${row?.id}/undo`, { data: {} })).status()).toBe(200);
 });
