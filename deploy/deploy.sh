@@ -21,12 +21,19 @@ old=$(cat "$DEST/.deployed" 2>/dev/null || true)
 "${AS[@]}" bash -c "cd '$SRC' && pnpm install --frozen-lockfile && pnpm build"
 
 # Stage next to the live copy, then swap.
-[ -e "$DEST/web.new" ] && rm -r "$DEST/web.new"
+for d in web web-demo; do [ -e "$DEST/$d.new" ] && rm -r "$DEST/$d.new"; done
 cp -r "$SRC/apps/web/dist" "$DEST/web.new"
+cp -r "$SRC/apps/web/dist-demo" "$DEST/web-demo.new"
 cp "$SRC/apps/bff/dist/server.mjs" "$DEST/server.mjs.new"
+cp "$SRC/apps/bff/dist/demo.mjs" "$DEST/demo.mjs.new"
 [ -e "$DEST/web" ] && rm -r "$DEST/web"
+[ -e "$DEST/web-demo" ] && rm -r "$DEST/web-demo"
 mv "$DEST/web.new" "$DEST/web"
+mv "$DEST/web-demo.new" "$DEST/web-demo"
 mv "$DEST/server.mjs.new" "$DEST/server.mjs"
+mv "$DEST/demo.mjs.new" "$DEST/demo.mjs"
 echo "$new" > "$DEST/.deployed"
 systemctl restart founderos-ui.service
+# The demo unit is installed by install.sh; skip quietly before it exists.
+if systemctl cat founderos-ui-demo.service >/dev/null 2>&1; then systemctl restart founderos-ui-demo.service; fi
 echo "deployed $new"

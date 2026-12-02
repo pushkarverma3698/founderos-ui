@@ -1,3 +1,4 @@
+import { url } from "../base.js";
 import type { Metrics } from "@founderos/contract";
 import { Orb } from "./Orb.js";
 import { headline, orbLabel, type OrbState } from "./orbState.js";
@@ -16,7 +17,7 @@ export function Home({ metrics, status, orbState = "idle" }: { metrics: Metrics 
       </section>
       <div className="home__slot" data-testid="answer-slot" />
       <div className="home__orb">
-        <Orb state={orbState} onClick={() => window.location.assign("/ask")} />
+        <Orb state={orbState} onClick={() => window.location.assign(url("/ask"))} />
       </div>
       <p className="home__label" data-testid="orb-label" aria-live="polite">{orbLabel(orbState)}</p>
     </main>
