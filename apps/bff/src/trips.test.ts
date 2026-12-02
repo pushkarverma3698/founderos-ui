@@ -1,7 +1,11 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { TripListSchema, mapLink } from "@founderos/contract";
 import { createApp } from "./app.js";
 import { createMockAdapter } from "./adapters/mock.js";
+import { createTripStore } from "./trips.js";
 
 // Invented coordinates, not a real place.
 const PARK = { lat: 12.34567, lng: 98.76543 };
@@ -52,5 +56,39 @@ describe("mapLink", () => {
   it("builds a geo: URI on Android and an OpenStreetMap link elsewhere, with no third-party lookup", () => {
     expect(mapLink(PARK, "android")).toBe("geo:12.34567,98.76543?q=12.34567,98.76543(Car)");
     expect(mapLink(PARK, "other")).toBe("https://www.openstreetmap.org/?mlat=12.34567&mlon=98.76543#map=17/12.34567/98.76543");
+  });
+});
+
+describe("trips persistence", () => {
+  const mk = (i: number) => ({ id: `p${i}`, startedAt: new Date(Date.UTC(2026, 11, 2, 8, i)).toISOString(), start: { lat: 1.5, lng: 2.5 } });
+
+  it("a new store on the same file reads the same trips back", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "trips-"));
+    const file = join(dir, "sub", "trips.json");
+    const a = createTripStore(file);
+    a.upsert("u@example.test", mk(1));
+    a.upsert("u@example.test", { ...mk(2), endedAt: "2026-12-02T09:00:00.000Z", end: PARK });
+    await a.flush();
+    const b = createTripStore(file);
+    expect(b.list("u@example.test")).toEqual(a.list("u@example.test"));
+    expect(b.list("u@example.test").trips).toHaveLength(2);
+    expect(b.list("other@example.test").trips).toHaveLength(0);
+  });
+
+  it("keeps the per-user cap across a restart", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "trips-")), "trips.json");
+    const a = createTripStore(file);
+    for (let i = 0; i < 205; i++) a.upsert("u", mk(i));
+    await a.flush();
+    expect(createTripStore(file).list("u").trips).toHaveLength(200);
+  });
+
+  it("a corrupt or wrong-shaped file starts empty", () => {
+    const dir = mkdtempSync(join(tmpdir(), "trips-"));
+    const file = join(dir, "trips.json");
+    writeFileSync(file, "{not json");
+    expect(createTripStore(file).list("u")).toEqual({ trips: [], parked: null });
+    writeFileSync(file, JSON.stringify({ u: "nope" }));
+    expect(createTripStore(file).list("u")).toEqual({ trips: [], parked: null });
   });
 });
