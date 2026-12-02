@@ -13,6 +13,9 @@ const MAX_ITEMS = 8;
 const MAX_LEN = 200;
 const EMPTY = /^(none|nothing|n\/a|-)\.?$/i;
 
+/** The conventional PR footer: a generated-with line, a bare session URL, or a horizontal rule. It ends a section. */
+const FOOTER = /^(?:🤖 Generated with|https:\/\/claude\.ai\/code\/session_\S*\s*$|\s*-{3,}\s*$)/;
+
 function items(lines: string[]): string[] {
   const out: string[] = [];
   let fenced = false;
@@ -42,8 +45,17 @@ export function parseProof(body: string | null | undefined, prUrl: string): Proo
     else notVerified.push(...(got.length || !reason || EMPTY.test(reason) ? got : [reason]));
   };
   let reason = "";
+  let fenced = false;
   for (const line of (body ?? "").split(/\r?\n/)) {
-    const h = /^#{1,6}\s+(.+?)\s*#*$/.exec(line);
+    if (line.trim().startsWith("```")) fenced = !fenced;
+    if (!fenced && FOOTER.test(line)) {
+      flush(reason);
+      buf = [];
+      reason = "";
+      target = undefined;
+      continue;
+    }
+    const h = fenced || line.trim().startsWith("```") ? null : /^#{1,6}\s+(.+?)\s*#*$/.exec(line);
     if (h) {
       flush(reason);
       buf = [];
