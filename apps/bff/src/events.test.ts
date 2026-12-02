@@ -40,4 +40,28 @@ describe("mock event stream", () => {
     expect(EventSchema.parse(JSON.parse((data ?? "").slice(6))).type).toBe("decision.new");
     await reader.cancel();
   });
+
+  it("replays what a reconnecting client missed, from Last-Event-ID", async () => {
+    let listener: ((e: Event) => void) | undefined;
+    const mock = createMockAdapter();
+    const app = createApp({ ...mock, subscribe: (l) => ((listener = l), () => (listener = undefined)) });
+    const first = await app.request("/api/events");
+    await vi.waitFor(() => expect(listener).toBeDefined());
+    const at = new Date().toISOString();
+    const merge = (n: number): Event => ({ type: "merge", at, projectId: "lantern", pr: { number: n, title: `PR ${n}`, url: "https://example.invalid/p" } });
+    listener?.(merge(1));
+    listener?.(merge(2));
+    listener?.(merge(3));
+    await first.body?.cancel();
+    const res = await app.request("/api/events", { headers: { "Last-Event-ID": "1" } });
+    const reader = res.body?.getReader();
+    if (!reader) throw new Error("no body");
+    const text = new TextDecoder();
+    let buf = "";
+    while (!buf.includes("event: ready")) buf += text.decode((await reader.read()).value, { stream: true });
+    await reader.cancel();
+    expect(buf).toContain("id: 2");
+    expect(buf).toContain("id: 3");
+    expect(buf).not.toContain("id: 1\n");
+  });
 });
