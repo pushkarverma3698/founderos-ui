@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Decision } from "@founderos/contract";
-import { detailLines, isGated, queueOf, swipeChoice, waitedText } from "./describe.js";
+import { detailLines, isGated, linkHref, queueOf, swipeChoice, waitedText } from "./describe.js";
 
 const base: Decision = {
   id: "d1", projectId: "lantern", taskId: "T-1", title: "Title", question: "Q?", default: "Yes",
@@ -38,6 +38,16 @@ describe("decide helpers", () => {
     for (const reason of ["money", "secret", "send", "personal", "data", "access"] as const) {
       expect(isGated({ reason })).toBe(true);
       expect(swipeChoice({ reason }, 200, 0)).toBeUndefined();
+    }
+  });
+});
+
+describe("linkHref", () => {
+  it("links http and https only", () => {
+    expect(linkHref({ url: "https://example.invalid/p/pull/1" })).toBe("https://example.invalid/p/pull/1");
+    expect(linkHref({ url: "http://example.invalid/x" })).toBe("http://example.invalid/x");
+    for (const url of ["javascript:alert(1)", "data:text/html,hi", "file:///etc/passwd", "ftp://example.invalid/x", "not a url", undefined]) {
+      expect(linkHref({ url })).toBeUndefined();
     }
   });
 });

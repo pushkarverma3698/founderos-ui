@@ -16,6 +16,17 @@ test("decide: a stuck PR shows with its reason and default, ranked by age, count
   await expect(page.getByTestId("card-meta")).toContainText("PR #65");
   await expect(page.getByTestId("card-default")).toContainText("Fix the PR body");
   await expect(page.getByTestId("chip")).toHaveText(/^\d+ need you$/);
+  const link = page.getByTestId("card-why").getByRole("link");
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  const href = (await link.getAttribute("href"))!;
+  expect(href).toMatch(/^https?:\/\//);
+  // The PR host is not real: answer it locally so the popup lands on the PR url.
+  await page.context().route(href, (r) => r.fulfill({ contentType: "text/html", body: "<title>PR</title>" }));
+  const [popup] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+  expect(popup.url()).toBe(href);
+  await popup.close();
+  await page.context().unroute(href);
   await page.waitForTimeout(500);
   await page.screenshot({ path: `e2e-screenshots/decide-stuck-pr-${info.project.name}.png` });
 });

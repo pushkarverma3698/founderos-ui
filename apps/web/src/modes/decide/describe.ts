@@ -46,6 +46,17 @@ export function detailLines(d: Decision, now: number): string[] {
   ];
 }
 
+/** The card's link, only when it is http or https; any other scheme is shown as plain text. */
+export function linkHref(d: Pick<Decision, "url">): string | undefined {
+  if (!d.url) return undefined;
+  try {
+    const p = new URL(d.url).protocol;
+    return p === "http:" || p === "https:" ? d.url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export type SwipeChoice = "default" | "later" | undefined;
 
 /** Right takes the default, left is Later. Gated rows and short or mostly vertical moves do nothing. */
