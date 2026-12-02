@@ -21,6 +21,7 @@ describe("parseProof", () => {
     expect(parseProof("## How it was verified\n- ok\n## Not verified\n- None", URL).status).toBe("verified");
     expect(parseProof("## How it was verified\n- ok\n## Not verified\nNothing.", URL)).toMatchObject({ status: "verified", notVerified: [] });
     expect(parseProof("## How it was verified\n- ok", URL).status).toBe("verified");
+    expect(parseProof("## How it was verified\n- ok\n## Not verified: none", URL)).toMatchObject({ status: "verified", notVerified: [] });
   });
   it("has no proof when neither section exists, or the body is empty", () => {
     expect(parseProof("", URL)).toEqual({ status: "none", verified: [], notVerified: [], checksUrl: `${URL}/checks` });

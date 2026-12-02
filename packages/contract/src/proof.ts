@@ -39,7 +39,7 @@ export function parseProof(body: string | null | undefined, prUrl: string): Proo
     if (!target) return;
     const got = items(buf);
     if (target === "v") verified.push(...got);
-    else notVerified.push(...(got.length || !reason ? got : [reason]));
+    else notVerified.push(...(got.length || !reason || EMPTY.test(reason) ? got : [reason]));
   };
   let reason = "";
   for (const line of (body ?? "").split(/\r?\n/)) {
