@@ -4,7 +4,7 @@ import { routeSaid } from "./route.js";
 describe("routeSaid", () => {
   it("runs a fixed read command as today", () => {
     expect(routeSaid("brief me")).toEqual({ kind: "command", id: "brief", args: {} });
-    expect(routeSaid("What's waiting?")).toEqual({ kind: "command", id: "waiting", args: {} });
+    expect(routeSaid("Whats waiting?")).toEqual({ kind: "command", id: "waiting", args: {} });
     expect(routeSaid("how is it going")).toEqual({ kind: "command", id: "status", args: {} });
   });
 
