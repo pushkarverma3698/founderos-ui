@@ -40,6 +40,16 @@ data class Step(val open: Drive?, val post: Drive?)
 
 /** The event to trip state machine. Pure: no Android, no clock, no network, so fake connect and disconnect events test it. */
 object DriveEvents {
+    const val ACTION_ACL_CONNECTED = "android.bluetooth.device.action.ACL_CONNECTED"
+    const val ACTION_ACL_DISCONNECTED = "android.bluetooth.device.action.ACL_DISCONNECTED"
+
+    /** The receiver is exported, so any app can aim an intent at it: only the two system ACL actions count. true = connect, false = disconnect, null = ignore. */
+    fun carEventFrom(action: String?): Boolean? = when (action) {
+        ACTION_ACL_CONNECTED -> true
+        ACTION_ACL_DISCONNECTED -> false
+        else -> null
+    }
+
     /** Only the car picked in settings counts. Addresses compare ignoring case. */
     fun isCar(car: String?, address: String): Boolean = car != null && car.equals(address, ignoreCase = true)
 
