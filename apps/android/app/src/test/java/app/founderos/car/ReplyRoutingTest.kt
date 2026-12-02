@@ -1,7 +1,5 @@
 package app.founderos.car
 
-import com.sun.net.httpserver.HttpServer
-import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -16,24 +14,35 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ReplyRoutingTest {
-    private lateinit var server: HttpServer
+    private lateinit var server: java.net.ServerSocket
     private val calls = CopyOnWriteArrayList<String>()
-    private var status = 200
+    @Volatile private var status = 200
 
     @Before fun start() {
-        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/") { ex ->
-            calls.add("${ex.requestMethod} ${ex.requestURI.path} ${ex.requestBody.readBytes().decodeToString()}".trim())
-            val body = if (status == 200) """{"id":"d-1","state":"held"}""" else """{"error":"decision is pending"}"""
-            ex.sendResponseHeaders(status, body.length.toLong())
-            ex.responseBody.use { it.write(body.toByteArray()) }
-        }
-        server.start()
+        server = java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"))
+        Thread {
+            while (!server.isClosed) {
+                try { server.accept().use { handle(it) } } catch (e: java.io.IOException) { /* closed on stop */ }
+            }
+        }.start()
     }
 
-    @After fun stop() = server.stop(0)
+    private fun handle(sock: java.net.Socket) {
+        val input = sock.getInputStream().buffered()
+        fun line(): String { val sb = StringBuilder(); while (true) { val ch = input.read(); if (ch < 0 || ch == '\n'.code) break; if (ch != '\r'.code) sb.append(ch.toChar()) }; return sb.toString() }
+        val request = line().split(" ")
+        var length = 0
+        while (true) { val h = line(); if (h.isEmpty()) break; if (h.startsWith("content-length:", ignoreCase = true)) length = h.substringAfter(":").trim().toInt() }
+        val body = String(ByteArray(length).also { var n = 0; while (n < length) n += input.read(it, n, length - n) })
+        calls.add("${request[0]} ${request[1]} $body".trim())
+        val json = if (status == 200) """{"id":"d-1","state":"held"}""" else """{"error":"decision is pending"}"""
+        val reason = if (status == 200) "OK" else "Conflict"
+        sock.getOutputStream().write("HTTP/1.1 $status $reason\r\nContent-Type: application/json\r\nContent-Length: ${json.length}\r\nConnection: close\r\n\r\n$json".toByteArray())
+    }
 
-    private fun bff() = Bff("http://127.0.0.1:${server.address.port}")
+    @After fun stop() = server.close()
+
+    private fun bff() = Bff("http://127.0.0.1:${server.localPort}")
 
     @Test fun takeTheDefaultPostsToDefault() {
         Reply.run(bff(), "d-1", "take the default")
