@@ -1,3 +1,4 @@
+import { url } from "../../base.js";
 import { useEffect, useState } from "react";
 import { DecisionListSchema, ProjectListSchema, RunListSchema } from "@founderos/contract";
 import { connectEvents, type EventsStatus } from "../../events.js";
@@ -11,7 +12,7 @@ export function useWatch(): { state: WatchState; status: EventsStatus; loaded: b
 
   useEffect(() => {
     let live = true;
-    const get = (path: string) => fetch(path).then((r) => r.json());
+    const get = (path: string) => fetch(url(path)).then((r) => r.json());
     // Stream first, so an event that lands while the lists load is folded in, not lost.
     const stop = connectEvents((e) => live && setState((s) => applyEvent(s, e)), (s) => live && setStatus(s));
     Promise.all([get("/api/projects"), get("/api/runs"), get("/api/decisions")])

@@ -1,3 +1,4 @@
+import { url } from "../../base.js";
 import { useState } from "react";
 import { IdeaCreatedSchema, IdeaPreviewSchema, RoutineStartSchema } from "@founderos/contract";
 import type { IdeaCreated, IdeaPreview, IdeaType, RoutineStart } from "@founderos/contract";
@@ -9,7 +10,7 @@ import "./ask.css";
 const TYPES: IdeaType[] = ["feature", "bug", "improvement", "chore"];
 
 async function send<T>(path: string, body: unknown, parse: (v: unknown) => T): Promise<T> {
-  const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await fetch(url(path), { method: "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const json: unknown = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(typeof json === "object" && json !== null && "error" in json ? String(json.error) : `request failed (${res.status})`);
   return parse(json);

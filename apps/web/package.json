@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && esbuild src/sw.ts --bundle --format=iife --minify --target=es2020 --outfile=dist/sw.js",
+    "build": "vite build && esbuild src/sw.ts --bundle --format=iife --minify --target=es2020 --outfile=dist/sw.js && DEMO_BUILD=1 vite build && esbuild src/sw.ts --bundle --format=iife --minify --target=es2020 --outfile=dist-demo/sw.js",
     "preview": "vite preview"
   },
   "dependencies": {

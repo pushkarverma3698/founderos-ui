@@ -33,5 +33,17 @@ sudo systemctl daemon-reload
 sudo trash /opt/founderos-ui /var/lib/founderos-ui /etc/founderos-ui.env   # or delete each path by hand
 ```
 
+## Public demo (/demo)
+A second process, `founderos-ui-demo.service`, runs `demo.mjs` on 127.0.0.1:8791 with `ADAPTER=mock` (it refuses to start with anything else), no auth, no env file and no data dir, `MemoryMax=128M`. It serves the `/demo/` web build (`web-demo/`) and a per-visitor mock `/api`. A visitor's state is in memory under a `fo_demo` session cookie and is dropped one hour after it was created. No sign-up form, no analytics, no request logging. The private app keeps `AUTH=tailscale` on :8443 and is not routed from the Funnel.
+
+`install.sh` installs and starts the unit; the deploy timer rebuilds and restarts it with the private app. Publishing it is one founder step, on top of the existing Funnel (`/apply` stays as is):
+```bash
+sudo tailscale funnel --bg --set-path /demo http://127.0.0.1:8791
+tailscale funnel status          # /apply and /demo listed, :8443 not
+curl -s -o /dev/null -w '%{http_code}\n' https://<vps-node>.ts.net/demo/       # 200, from outside the tailnet
+curl -s -o /dev/null -m 5 -w '%{http_code}\n' https://<vps-node>.ts.net:8443/  # fails: tailnet only
+```
+Unpublish: `sudo tailscale funnel --set-path /demo off`.
+
 ## Push notifications (T-13)
 Web Push is off until `/etc/founderos-ui.env` has `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:` or https URL). Make a pair once with `npx web-push generate-vapid-keys`. `/api/health` says `"push":"on"` or `"off"`. Unopened pushes go to Telegram once after 30 minutes through `claude-notify`; the sent-event log is `$DATA_DIR/push-log.json`, subscriptions are `$DATA_DIR/push-subs.json`.

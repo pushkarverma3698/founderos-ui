@@ -1,3 +1,4 @@
+import { url } from "../base.js";
 import { chipText } from "./orbState.js";
 
 export type BffStatus = "checking" | "ok" | "down";
@@ -30,7 +31,7 @@ export function Header({ waiting, status, path }: { waiting: number | null; stat
         )}
         <nav className="nav-mode" aria-label="Mode">
           {MODES.map((m) => (
-            <a key={m.href} href={m.href} data-testid={m.testid} aria-current={path === m.href ? "page" : undefined}>
+            <a key={m.href} href={url(m.href)} data-testid={m.testid} aria-current={path === m.href ? "page" : undefined}>
               {m.label}
             </a>
           ))}

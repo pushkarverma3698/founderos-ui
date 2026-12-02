@@ -1,3 +1,4 @@
+import { url } from "../base.js";
 import { useEffect, useState } from "react";
 import { MetricsSchema, type Metrics } from "@founderos/contract";
 
@@ -10,7 +11,7 @@ export function useMetrics(): Metrics | null {
   useEffect(() => {
     let live = true;
     const load = () =>
-      fetch("/api/metrics")
+      fetch(url("/api/metrics"))
         .then((r) => r.json())
         .then((body) => {
           const parsed = MetricsSchema.safeParse(body);
