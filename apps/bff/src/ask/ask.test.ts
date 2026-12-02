@@ -15,7 +15,7 @@ describe("claude flags", () => {
     const all = ALLOWED_TOOLS.join(" ").toLowerCase();
     for (const bad of ["merge", "push", "send", "rm", "delete", "sudo", "systemctl", "ssh", "gmail", "write", "edit", "gh api", "claude"]) expect(all).not.toContain(bad);
     const bash = ALLOWED_TOOLS.filter((t) => t.startsWith("Bash("));
-    expect(bash.every((t) => /^Bash\((tracker (show|list|needs|add|note)|gh (pr|run|issue) (list|view)):\*\)$/.test(t))).toBe(true);
+    expect(bash.every((t) => /^Bash\((tracker (show|list|needs|next|projects|add|note)|gh (pr|run|issue) (list|view)|gh pr checks|gh search prs):\*\)$/.test(t))).toBe(true);
   });
   it("deny merge, push, send and shell escapes, and the deny list reaches the argv", () => {
     const deny = DISALLOWED_TOOLS.join(" ");
