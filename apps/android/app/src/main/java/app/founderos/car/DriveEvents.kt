@@ -25,7 +25,11 @@ data class Drive(val id: String, val startedAt: Long, val start: Loc?, val ended
             val p = line.split(",")
             if (p.size != 7 || p[0].isEmpty()) return null
             val started = p[1].toLongOrNull() ?: return null
-            fun loc(a: String, b: String): Loc? = if (a.isEmpty() || b.isEmpty()) null else Loc(a.toDoubleOrNull() ?: return null, b.toDoubleOrNull() ?: return null)
+            fun loc(a: String, b: String): Loc? {
+                val lat = a.toDoubleOrNull()
+                val lng = b.toDoubleOrNull()
+                return if (lat == null || lng == null) null else Loc(lat, lng)
+            }
             return Drive(p[0], started, loc(p[2], p[3]), p[4].toLongOrNull(), loc(p[5], p[6]))
         }
     }
