@@ -14,6 +14,12 @@ test("watch: the ring shows every project, a merge pulses one node, a tap opens 
   await expect(page.getByTestId("scene")).toBeVisible();
   await expect(page.getByTestId("watch")).toHaveAttribute("data-view", "scene");
   await expect(page.locator(".wnode")).toHaveCount(7);
+  // Five mode tabs must all stay on screen, phone included.
+  const width = page.viewportSize()?.width ?? 0;
+  for (const link of await page.getByRole("navigation", { name: "Mode" }).getByRole("link").all()) {
+    const box = await link.boundingBox();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+  }
   // Seeded data: a builder is running, and decisions wait on the ring. The other viewport's run may have started more.
   await expect(page.getByTestId("node-pinwheel")).toHaveAttribute("data-running", /^[1-9]\d*$/);
   await expect(page.getByTestId("sat-pinwheel")).toHaveCount(1);

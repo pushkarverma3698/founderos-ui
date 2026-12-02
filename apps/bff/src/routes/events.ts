@@ -7,6 +7,11 @@ import type { Deps } from "./deps.js";
 const KEEP = 200;
 /** How long the adapter subscription outlives the last client, so a phone that drops and reconnects still gets its gap replayed. */
 export const RELEASE_AFTER_MS = 5000;
+// e2e sets 0 so one test's live feed cannot change the data the next test reads.
+const releaseAfter = (): number => {
+  const raw = Number(process.env.EVENTS_RELEASE_MS);
+  return Number.isFinite(raw) && raw >= 0 && process.env.EVENTS_RELEASE_MS !== "" ? raw : RELEASE_AFTER_MS;
+};
 
 /**
  * SSE feed. Every frame carries an increasing `id`; a client that reconnects with Last-Event-ID
@@ -52,7 +57,7 @@ export function eventRoutes({ adapter }: Deps): Hono {
           if (live.size > 0) return;
           stop?.();
           stop = undefined;
-        }, RELEASE_AFTER_MS);
+        }, releaseAfter());
       }
     });
   });
