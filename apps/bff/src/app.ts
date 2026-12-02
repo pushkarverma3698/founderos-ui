@@ -3,6 +3,9 @@ import { HealthSchema } from "@founderos/contract";
 import { tailscaleAuth } from "./auth.js";
 import { createAdapter } from "./adapters/index.js";
 import type { Adapter } from "./adapters/types.js";
+import { mockAsk } from "./ask/mock.js";
+import type { AskFn } from "./ask/types.js";
+import { askRoutes } from "./routes/ask.js";
 import { createCardStore, type CardStore } from "./commands/cards.js";
 import { createDecisionService } from "./decisions.js";
 import { jsonOnlyWrites } from "./json-only.js";
@@ -33,6 +36,8 @@ export interface AppOptions {
   seen?: SeenStore;
   /** Where the phone's drive log is kept. Defaults to memory. */
   trips?: TripStore;
+  /** Answers /api/ask. Defaults to the canned mock; the live server passes the `claude -p` runner. */
+  ask?: AskFn;
   /** Web Push wiring. Undefined leaves the push routes unmounted. */
   push?: PushDeps;
 }
@@ -47,9 +52,9 @@ export function createApp(
   app.use("*", jsonOnlyWrites);
   const metrics = opts.metrics ?? createMetricsStore();
   const adapter = withMetrics(rawAdapter, metrics);
-  const deps = { adapter, decisions: decisions ?? createDecisionService(adapter), metrics, seen: opts.seen ?? createSeenStore(), trips: opts.trips ?? createTripStore(), cards: opts.cards ?? createCardStore() };
+  const deps = { adapter, decisions: decisions ?? createDecisionService(adapter), metrics, seen: opts.seen ?? createSeenStore(), trips: opts.trips ?? createTripStore(), cards: opts.cards ?? createCardStore(), ask: opts.ask ?? mockAsk };
   app.get("/api/health", (c) => c.json(HealthSchema.parse(opts.push ? { ok: true, push: opts.push.publicKey ? "on" : "off" } : { ok: true })));
-  for (const mount of [briefRoutes, commandRoutes, decisionRoutes, projectRoutes, ideaRoutes, eventRoutes, metricsRoutes, tripRoutes]) app.route("/", mount(deps));
+  for (const mount of [briefRoutes, commandRoutes, decisionRoutes, projectRoutes, ideaRoutes, eventRoutes, metricsRoutes, tripRoutes, askRoutes]) app.route("/", mount(deps));
   if (opts.push) app.route("/", pushRoutes(opts.push));
   if (opts.webDist) mountStatic(app, opts.webDist);
   return app;

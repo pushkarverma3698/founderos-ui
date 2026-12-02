@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CommandIdSchema, TapCardSchema } from "./command.js";
+import { TapCardSchema } from "./command.js";
 
 /** One earlier line of the talk. The client keeps the thread and sends the last few turns. */
 export const AskTurnSchema = z.object({ role: z.enum(["user", "assistant"]), text: z.string().min(1).max(2000) });
@@ -20,6 +20,13 @@ export const AskReplySchema = z.object({
 });
 export type AskReply = z.infer<typeof AskReplySchema>;
 
-/** What the model may propose. The BFF turns it into a card through the command registry, or drops it. */
-export const AskProposalSchema = z.object({ id: CommandIdSchema, args: z.record(z.unknown()).default({}) });
-export type AskProposal = z.infer<typeof AskProposalSchema>;
+/**
+ * What `claude -p` must return. `confirm` asks for a tier 2-3 act (merge, send, spend): the BFF turns it into a card, never runs it.
+ * `background` is a task for a detached session the BFF launches with the same locked-down tools.
+ */
+export const ModelReplySchema = z.object({
+  say: z.string(),
+  confirm: z.object({ commandId: z.string(), args: z.record(z.unknown()).default({}), summary: z.string().default("") }).optional(),
+  background: z.string().optional(),
+});
+export type ModelReply = z.infer<typeof ModelReplySchema>;
