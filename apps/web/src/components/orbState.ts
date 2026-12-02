@@ -14,6 +14,11 @@ export function orbLabel(state: OrbState): string {
   }
 }
 
+/** The label under the orb where it listens (Decide, Ask). */
+export function voiceLabel(state: OrbState): string {
+  return state === "idle" ? "Tap the orb and speak" : state === "listening" ? "Listening · tap when done" : orbLabel(state);
+}
+
 export function orbAriaLabel(state: OrbState): string {
   return state === "idle" ? "Talk to FounderOS" : "Stop";
 }
