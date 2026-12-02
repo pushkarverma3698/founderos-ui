@@ -6,6 +6,7 @@ const MODES = [
   { href: "/", label: "Home", testid: undefined },
   { href: "/decide", label: "Decide", testid: "nav-decide" },
   { href: "/brief", label: "Brief", testid: "nav-brief" },
+  { href: "/watch", label: "Watch", testid: "nav-watch" },
   { href: "/ask", label: "Ask", testid: "nav-ask" },
   { href: "/drive", label: "Drive", testid: "nav-drive" },
 ] as const;
