@@ -6,9 +6,9 @@ import type { BffStatus } from "./Header.js";
 import { PushToggle } from "./PushToggle.js";
 
 /** Home: the conversation, a fixed answer slot, and the orb. Until T-11 the orb only opens Ask. */
-export function Home({ metrics, status, orbState = "idle" }: { metrics: Metrics | null; status: BffStatus; orbState?: OrbState }) {
+export function Home({ metrics, status, waiting, orbState = "idle" }: { metrics: Metrics | null; status: BffStatus; waiting?: number | null; orbState?: OrbState }) {
   const down = status === "down" && !metrics;
-  const title = metrics ? headline(metrics.waiting) : down ? "Can't reach the backend." : "Checking in.";
+  const title = metrics ? headline(waiting ?? metrics.waiting) : down ? "Can't reach the backend." : "Checking in.";
   return (
     <main className="home">
       <section className="home__talk" aria-live="polite">

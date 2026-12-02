@@ -8,9 +8,8 @@ const DAY_MS = 24 * 60 * 60_000;
 export const brief: Handler<{ since?: Date }> = async ({ adapter }, { since }): Promise<ReturnType<typeof fine>> =>
   fine(BriefSchema.parse(withText(await adapter.getBrief(since ?? new Date(Date.now() - DAY_MS)))) satisfies Brief);
 
-export const status: Handler<Record<string, never>> = async ({ adapter, decisions }) => {
-  const [projects, list] = await Promise.all([adapter.listProjects(), decisions.list()]);
-  const waiting = list.filter((d) => d.status === "waiting").length;
+export const status: Handler<Record<string, never>> = async (deps) => {
+  const [projects, { count: waiting }] = await Promise.all([deps.adapter.listProjects(), listNeeds(deps)]);
   const red = projects.filter((p) => p.ciState === "red").map((p) => p.name);
   const text = `${waiting} waiting for you. ${red.length ? `CI is red on ${red.join(", ")}.` : "CI is green everywhere."}`;
   return fine({

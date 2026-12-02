@@ -16,6 +16,7 @@ test("home: chip, headline, orb and screenshot", async ({ page }, info) => {
 });
 
 test("home: All clear at zero waiting", async ({ page }) => {
+  await page.route("**/api/needs", (route) => route.fulfill({ json: { needs: [], count: 0 } }));
   await page.route("**/api/metrics", (route) =>
     route.fulfill({
       json: { waiting: 0, medianMs: null, previousMedianMs: null, changeMs: null, answered: 0, summary: "No answers yet" },
