@@ -10,4 +10,7 @@ export * from "./idea.js";
 export * from "./project.js";
 export * from "./run.js";
 export * from "./metrics.js";
+export * from "./intents.js";
+export * from "./command.js";
+export * from "./command-text.js";
 export * from "./push.js";

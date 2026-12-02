@@ -1,20 +1,20 @@
 import { Hono } from "hono";
-import { BriefSchema, MarkSeenBodySchema, SeenSchema } from "@founderos/contract";
-import { withText } from "../brief.js";
+import { MarkSeenBodySchema, SeenSchema } from "@founderos/contract";
+import { brief } from "../commands/reads.js";
 import type { Deps } from "./deps.js";
-
-const DAY_MS = 24 * 60 * 60_000;
 
 /** Tailscale Serve names the user; with no header (dev, mock, e2e) there is one local user. */
 const userOf = (header: string | undefined): string => header?.trim().toLowerCase() || "local";
 
-export function briefRoutes({ adapter, seen }: Deps): Hono {
+export function briefRoutes(deps: Deps): Hono {
+  const { seen } = deps;
   const r = new Hono();
   r.get("/api/brief", async (c) => {
     const raw = c.req.query("since") ?? seen.get(userOf(c.req.header("Tailscale-User-Login")));
-    const since = raw === undefined ? new Date(Date.now() - DAY_MS) : new Date(raw);
-    if (Number.isNaN(since.getTime())) return c.json({ error: "since must be an ISO timestamp" }, 400);
-    return c.json(BriefSchema.parse(withText(await adapter.getBrief(since))));
+    const since = raw === undefined ? undefined : new Date(raw);
+    if (since && Number.isNaN(since.getTime())) return c.json({ error: "since must be an ISO timestamp" }, 400);
+    const out = await brief(deps, { since });
+    return out.ok ? c.json(out.data) : c.json({ error: out.error }, 400);
   });
   r.post("/api/brief/seen", async (c) => {
     const body = MarkSeenBodySchema.safeParse(await c.req.json().catch(() => ({})));
