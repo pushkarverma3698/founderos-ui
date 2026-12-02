@@ -5,7 +5,7 @@ import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Decision(val id: String, val projectId: String, val title: String, val question: String, val default: String, val status: String, val reason: String = "other") {
+data class Decision(val id: String, val projectId: String, val title: String, val question: String, val default: String, val status: String, val reason: String = "other", val askedAt: String = "") {
     /** Money, send, secret and the like: the car may read it but never act on it. */
     val gated: Boolean get() = reason != "other"
 }
@@ -19,7 +19,16 @@ class Bff(private val baseUrl: String) {
         val arr: JSONArray = JSONObject(get("/api/decisions")).getJSONArray("decisions")
         return (0 until arr.length()).map { i ->
             val d = arr.getJSONObject(i)
-            Decision(d.getString("id"), d.getString("projectId"), d.getString("title"), d.getString("question"), d.getString("default"), d.getString("status"), d.optString("reason", "other"))
+            Decision(d.getString("id"), d.getString("projectId"), d.getString("title"), d.getString("question"), d.getString("default"), d.getString("status"), d.optString("reason", "other"), d.optString("askedAt", ""))
+        }
+    }
+
+    /** GET /api/brief: one item per project, with the headline the BFF built (no model). */
+    fun brief(): List<BriefItem> {
+        val arr = JSONObject(get("/api/brief")).getJSONArray("projects")
+        return (0 until arr.length()).map { i ->
+            val p = arr.getJSONObject(i)
+            BriefItem(p.getString("name"), p.optString("headline", ""), p.optJSONArray("lines")?.length() ?: 0)
         }
     }
 

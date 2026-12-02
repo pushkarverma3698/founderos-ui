@@ -12,4 +12,5 @@
     <string name="car_picked">Car: %1$s</string>
     <string name="car_pick_title">Which Bluetooth device is your car?</string>
     <string name="car_no_devices">No paired devices. Pair the car in Android settings first.</string>
+    <string name="brief_on_connect">Read the Brief when my car connects</string>
 </resources>
