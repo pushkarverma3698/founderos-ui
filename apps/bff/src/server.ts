@@ -7,6 +7,7 @@ import { createApp } from "./app.js";
 import { parseLogins } from "./auth.js";
 import { createMetricsStore } from "./metrics.js";
 import { createSeenStore } from "./seen.js";
+import { createJournalStore } from "./journal.js";
 import { createTripStore } from "./trips.js";
 import { createPushRouter } from "./push/router.js";
 import { createWebPushSender, type PushSender } from "./push/sender.js";
@@ -44,6 +45,7 @@ const app = createApp(adapter, undefined, {
   metrics: createMetricsStore(join(dataDir, "metrics.json")),
   seen: createSeenStore(join(dataDir, "seen.json")),
   trips: createTripStore(process.env.TRIPS_FILE || join(dataDir, "trips.json")),
+  journal: createJournalStore(process.env.JOURNAL_FILE || join(dataDir, "journal.json")),
 });
 serve({ fetch: app.fetch, port, hostname: host }, () => {
   console.log(`bff listening on ${host ?? "all interfaces"}:${port}`);

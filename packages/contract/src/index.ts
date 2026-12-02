@@ -17,3 +17,4 @@ export * from "./ask.js";
 export * from "./push.js";
 export * from "./trip.js";
 export * from "./needs.js";
+export * from "./journal.js";

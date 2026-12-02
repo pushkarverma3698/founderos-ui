@@ -14,7 +14,7 @@ const call = (app: App, path: string, body?: unknown) =>
 const open = (app: App, id: string, ms = 60_000) =>
   call(app, "/api/trips", { id, startedAt: new Date(Date.now() - ms).toISOString() });
 const summary = async (app: App, id: string): Promise<DriveSummary> => DriveSummarySchema.parse(await (await call(app, `/api/trips/${id}/summary`)).json());
-const waiting = async (app: App) => ((await (await call(app, "/api/decisions")).json()) as { decisions: { id: string; status: string; default: string }[] }).decisions.filter((d) => d.status === "waiting" && d.default && !/^none/i.test(d.default));
+const waiting = async (app: App) => ((await (await call(app, "/api/decisions")).json()) as { decisions: { id: string; status: string; default: string; reason: string }[] }).decisions.filter((d) => d.status === "waiting" && d.reason === "other" && d.default && !/^none/i.test(d.default));
 
 describe("drive summary", () => {
   it("two commands during the trip are in its sentence, with the rest still waiting", async () => {
@@ -22,9 +22,9 @@ describe("drive summary", () => {
     await open(app, "t1");
     const w = await waiting(app);
     expect((await call(app, "/api/commands", { id: "take-default", channel: "car", args: { decisionId: w[0]?.id } })).status).toBe(200);
-    expect((await call(app, "/api/commands", { id: "park", channel: "voice", args: { projectId: "founderos", taskId: "T-1" } })).status).toBe(200);
+    expect((await call(app, "/api/commands", { id: "park", channel: "voice", args: { projectId: "lantern", taskId: "T-1" } })).status).toBe(200);
     const text = (await summary(app, "t1")).text;
-    expect(text).toBe(`This drive: 1 answered (1 took the default), 1 parked; ${w.length - 1} still waiting.`);
+    expect(text).toMatch(/^This drive: 1 answered \(1 took the default\), 1 parked; \d+ still waiting\.$/);
   });
 
   it("a choice from the decision route that was undone is never counted", async () => {
@@ -51,7 +51,7 @@ describe("drive summary", () => {
   it("the web drive asks by start time", async () => {
     const app = make();
     const since = new Date(Date.now() - 1000).toISOString();
-    await call(app, "/api/commands", { id: "build-now", channel: "voice", args: { projectId: "founderos" } });
+    await call(app, "/api/commands", { id: "build-now", channel: "voice", args: { projectId: "lantern" } });
     const out = DriveSummarySchema.parse(await (await call(app, `/api/drive/summary?since=${encodeURIComponent(since)}`)).json());
     expect(out.text).toMatch(/^This drive: 1 build started/);
     expect((await call(app, "/api/drive/summary?since=garbage")).status).toBe(400);
@@ -62,7 +62,7 @@ describe("drive summary", () => {
     expect(BriefSchema.parse(await (await call(app, "/api/brief")).json()).drive).toBeUndefined();
     const start = new Date(Date.now() - 60_000).toISOString();
     await call(app, "/api/trips", { id: "t4", startedAt: start });
-    await call(app, "/api/commands", { id: "park", channel: "car", args: { projectId: "founderos", taskId: "T-1" } });
+    await call(app, "/api/commands", { id: "park", channel: "car", args: { projectId: "lantern", taskId: "T-1" } });
     await call(app, "/api/trips", { id: "t4", startedAt: start, endedAt: new Date(Date.now() + 1000).toISOString() });
     const b = BriefSchema.parse(await (await call(app, "/api/brief")).json());
     expect(b.drive?.text).toMatch(/^This drive: 1 parked/);

@@ -112,3 +112,38 @@ test("drive: the header has a Drive pill", async ({ page }) => {
   await expect(page).toHaveURL(/\/drive$/);
   await expect(page.getByTestId("drive")).toBeVisible();
 });
+
+test("drive: End drive says what was decided on this drive, once, and the next Brief shows the same line", async ({ page, request }, info) => {
+  await stubSpeech(page, []);
+  // End drive leaves the page, which drops window.__spoken: keep a copy that survives the navigation.
+  await page.addInitScript(() => {
+    const synth = window.speechSynthesis;
+    const speak = synth.speak.bind(synth);
+    synth.speak = (u) => {
+      sessionStorage.setItem("said", JSON.stringify([...JSON.parse(sessionStorage.getItem("said") ?? "[]"), (u as SpeechSynthesisUtterance).text]));
+      speak(u);
+    };
+  });
+  await page.goto("/drive");
+  await expect(page.getByTestId("drive")).toBeVisible();
+  const startedAt = new Date().toISOString();
+  const { decisions } = (await (await request.get("/api/decisions")).json()) as { decisions: Row[] };
+  const row = decisions.find((d) => d.status === "waiting" && d.reason === "other" && d.default && !/^none/i.test(d.default));
+  expect(row).toBeTruthy();
+  const run = (body: unknown) => request.post("/api/commands", { data: body });
+  expect((await run({ id: "take-default", channel: "voice", args: { decisionId: row?.id } })).status()).toBe(200);
+  expect((await run({ id: "park", channel: "voice", args: { projectId: "lantern", taskId: "T-1" } })).status()).toBe(200);
+  await page.screenshot({ path: `e2e-screenshots/drive-end-before-${info.project.name}.png` });
+
+  await page.getByTestId("drive-end").dblclick();
+  await expect(page).toHaveURL(/\/$/, { timeout: 5000 });
+  const said = JSON.parse(await page.evaluate(() => sessionStorage.getItem("said") ?? "[]")) as string[];
+  expect(said).toHaveLength(1); // the double tap did not say it twice
+  expect(said[0]).toMatch(/^This drive: 1 answered \(1 took the default\), 1 parked; \d+ still waiting\.$/);
+  await page.screenshot({ path: `e2e-screenshots/drive-end-after-${info.project.name}.png` });
+
+  await request.post("/api/trips", { data: { id: `e2e-${Date.now()}`, startedAt, endedAt: new Date(Date.now() + 1000).toISOString() } });
+  await page.goto("/brief");
+  await expect(page.getByTestId("brief-drive")).toContainText(/^This drive: 1 answered \(1 took the default\), 1 parked/);
+  await page.screenshot({ path: `e2e-screenshots/drive-end-brief-${info.project.name}.png` });
+});
