@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkCard, listCommands, parseCommandText, COMMANDS, type TapCard } from "./index.js";
+import { checkCard, listCommands, releaseText, parseCommandText, COMMANDS, type TapCard } from "./index.js";
 
 const card: TapCard = {
   commandId: "merge-pr",
@@ -28,6 +28,7 @@ describe("checkCard", () => {
 describe("parseCommandText", () => {
   it.each([
     ["what is waiting", "waiting"], ["Status?", "status"], ["brief me", "brief"], ["take the default", "take-default"], ["skip", "later"],
+    ["Is it promoted?", "release"], ["is it in prod", "release"], ["what is in prod", "release"], ["whats in prod", "release"],
   ])("%s -> %s", (said, id) => expect(parseCommandText(said).id).toBe(id));
   it("keeps the answer text", () => expect(parseCommandText("answer use postgres")).toEqual({ id: "answer", args: { text: "use postgres" } }));
   it("never returns a tier 2-3 command", () => {
@@ -37,6 +38,24 @@ describe("parseCommandText", () => {
     }
   });
   it("returns none for noise", () => expect(parseCommandText("blah blah").id).toBeUndefined());
+});
+
+describe("release command", () => {
+  it("is a tier 0 read on every channel, voice and car included", () => {
+    expect(COMMANDS.release.tier).toBe(0);
+    expect(COMMANDS.release.channels).toContain("car");
+  });
+});
+
+describe("releaseText", () => {
+  const prod = { sha: "100efb92aaaa", at: "2026-12-01T20:52:00Z" };
+  it("says the whole line", () => {
+    const r = { aheadBy: 4, promotionPr: { number: 1426, url: "https://example.invalid/pull/1426", ci: "green" as const }, nextAutomergeAt: "2026-12-02T15:47:00Z", prod };
+    expect(releaseText(r)).toBe("beta 4 ahead · promotion #1426 CI green · merges itself at 15:47 · prod 100efb92 since 1 Dec 20:52");
+  });
+  it("says no promotion PR", () => expect(releaseText({ aheadBy: 4, prod })).toBe("beta 4 ahead, no promotion PR · prod 100efb92 since 1 Dec 20:52"));
+  it("says no deploy", () => expect(releaseText({ aheadBy: 2 })).toBe("beta 2 ahead, no promotion PR · no deploy seen"));
+  it("says level", () => expect(releaseText({ aheadBy: 0, prod })).toBe("beta level with main · prod 100efb92 since 1 Dec 20:52"));
 });
 
 describe("listCommands", () => {

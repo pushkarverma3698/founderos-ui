@@ -7,9 +7,10 @@ import {
   type CommandId,
   type CommandResult,
 } from "@founderos/contract";
+import { record } from "../journal.js";
 import type { Deps } from "../routes/deps.js";
 import { answer, later, takeDefault } from "./decisions.js";
-import { brief, status, waiting } from "./reads.js";
+import { brief, release, status, waiting } from "./reads.js";
 import { makeCard } from "./tap.js";
 import { refuse, type Fail, type Handler, type Out } from "./types.js";
 import { buildNow, fileIdea, park, rerunCi } from "./work.js";
@@ -23,6 +24,7 @@ export const HANDLERS: Record<Exclude<CommandId, "approve-send" | "merge-pr" | "
   brief: raw(async (d, a: { since?: string }) => brief(d, { since: a.since ? new Date(a.since) : undefined })),
   status: raw(status),
   waiting: raw(waiting),
+  release: raw(release),
   "take-default": raw(takeDefault),
   later: raw(later),
   park: raw(park),
@@ -71,5 +73,6 @@ export async function runCommand(deps: Deps, body: unknown, now: () => number = 
   }
   const out = await HANDLERS[id as keyof typeof HANDLERS](deps, parsedArgs.data as Record<string, unknown>);
   if (!out.ok) return out;
+  record(deps.journal, user, id, req.data.channel, parsedArgs.data as Record<string, unknown>, now());
   return { ok: true, status: out.status ?? 200, result: { status: "ok", id, tier: def.tier, data: out.data } };
 }

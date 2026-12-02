@@ -44,6 +44,7 @@ class DriveReceiver : BroadcastReceiver() {
     }
 
     private fun handle(app: Context, address: String, connected: Boolean, loc: Loc?) {
+        val wasOpen = Settings.openDrive(app) != null
         val step = DriveEvents.reduce(Settings.openDrive(app), Settings.carAddress(app), address, connected, System.currentTimeMillis(), loc) { UUID.randomUUID().toString() }
         Settings.setOpenDrive(app, step.open)
         DriveBriefSpeaker.onCarEvent(app, connected)
@@ -51,6 +52,7 @@ class DriveReceiver : BroadcastReceiver() {
         Settings.setPending(app, Settings.pending(app).filter { it.id != drive.id } + drive)
         if (!Settings.isConfigured(app)) return
         flush(app)
+        if (!connected) DriveBriefSpeaker.onDriveEnd(app, drive.id, closedOpenDrive = wasOpen)
     }
 
     companion object {

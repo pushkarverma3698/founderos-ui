@@ -24,6 +24,7 @@ class DecisionService : Service() {
         val n = NotificationCompat.Builder(this, SERVICE_CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle(getString(R.string.service_running)).setOngoing(true).build()
         ServiceCompat.startForeground(this, 1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         if (intent?.action == DriveBriefSpeaker.ACTION_BRIEF) DriveBriefSpeaker.start(applicationContext)
+        if (intent?.action == DriveBriefSpeaker.ACTION_SUMMARY) intent.getStringExtra(DriveBriefSpeaker.EXTRA_DRIVE)?.let { DriveBriefSpeaker.startSummary(applicationContext, it) }
         if (!running) {
             running = true
             Thread({ loop() }, "decision-poll").start()
@@ -57,7 +58,8 @@ class DecisionService : Service() {
         fun nameFor(projectId: String): String = names[projectId] ?: projectId
         fun lastDecision(id: String): Decision? = decisions[id]
 
-        fun start(c: Context, action: String? = null) = ContextCompat.startForegroundService(c, Intent(c, DecisionService::class.java).setAction(action))
+        fun start(c: Context, action: String? = null, driveId: String? = null) =
+            ContextCompat.startForegroundService(c, Intent(c, DecisionService::class.java).setAction(action).apply { driveId?.let { putExtra(DriveBriefSpeaker.EXTRA_DRIVE, it) } })
 
         fun loadNames(bff: Bff) = names.putAll(bff.projectNames())
 

@@ -43,8 +43,16 @@ export function createFakeExec(opts: { journal?: string } = {}): { exec: Exec; w
       return "";
     }
     if (file === "systemctl" && args[0] === "show" && started.has(args[1] ?? "")) return "ActiveState=active\n";
+    if (file === "systemctl" && args[0] === "show" && args[1] === "pr-automerge.timer") return fx("timer-next.txt");
+    if (file === "gh" && args[1]?.includes("/compare/main...beta")) {
+      if (args[1].includes("lantern")) return fx("compare-ahead.json");
+      throw Object.assign(new Error("gh: Not Found (HTTP 404)"), { stderr: "gh: Not Found (HTTP 404)" });
+    }
+    if (file === "gh" && args[1]?.endsWith("/lantern/pulls/44")) return '{"head":{"sha":"c0ffee0000000000000000000000000000000044"}}';
+    if (file === "gh" && args[1]?.includes("/pulls?base=main")) return fx("pulls-promotion.json");
+    if (file === "gh" && args[1]?.includes("/workflows/deploy.yml/runs")) return fx("deploy-run.json");
     if (file === "gh" && args[1]?.includes("/check-runs")) return fx(args[1].includes("lantern") ? "check-runs-green.json" : "check-runs-red.json");
-    if (file === "gh" && args[1]?.includes("/actions/runs?")) return args[1].includes("lantern") && args[1].includes("branch=beta") ? fx("actions-runs.json") : '{"workflow_runs":[]}';
+    if (file === "gh" && args[1]?.includes("/actions/runs?")) return args[1].includes("lantern") ? fx("actions-runs.json") : '{"workflow_runs":[]}';
     if (file === "gh" && args[1]?.includes("/pulls?state=open")) return args[1].includes("lantern") ? fx("pulls-open.json") : "[]";
     if (file === "gh" && args[1]?.includes("/pulls?")) return args[1].includes("lantern") ? fx("pulls.json") : "[]";
     if (file === "systemctl" && args[1]?.includes("claude-routine@lantern")) return fx("systemctl-lantern.txt");

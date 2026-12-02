@@ -384,3 +384,7 @@
     margin: -28px 0 0 -28px;
   }
 }
+
+.wsheet__release { margin: 0 0 0.4rem; line-height: 1.4; }
+.wsheet__release-actions { display: flex; gap: 0.9rem; align-items: center; flex-wrap: wrap; margin: 0 0 0.6rem; }
+.wsheet__merge { min-height: 44px; padding: 0 1rem; border-radius: 999px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; }
