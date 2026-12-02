@@ -1,3 +1,4 @@
+import { url } from "../../base.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BriefSchema, SeenSchema, type Brief as BriefData } from "@founderos/contract";
 import { Orb } from "../../components/Orb.js";
@@ -17,7 +18,7 @@ export function Brief() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/brief");
+      const res = await fetch(url("/api/brief"));
       if (!res.ok) throw new Error(`brief failed (${res.status})`);
       setBrief(BriefSchema.parse(await res.json()));
       setError(undefined);
@@ -53,7 +54,7 @@ export function Brief() {
     if (!brief) return;
     setMarking(true);
     try {
-      const res = await fetch("/api/brief/seen", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ at: brief.generatedAt }) });
+      const res = await fetch(url("/api/brief/seen"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ at: brief.generatedAt }) });
       if (!res.ok) throw new Error(`mark seen failed (${res.status})`);
       SeenSchema.parse(await res.json());
       await load();
@@ -84,7 +85,7 @@ export function Brief() {
                     {p.lines
                       .filter((l, i, all) => l.href && (l.kind !== "decision" || all.findIndex((x) => x.kind === "decision") === i))
                       .map((l, i) => (
-                        <a key={`${l.href}-${i}`} href={l.href} data-testid={l.kind === "decision" ? "decide-link" : "pr-link"} {...(l.kind === "merged" ? { target: "_blank", rel: "noreferrer" } : {})}>
+                        <a key={`${l.href}-${i}`} href={url(l.href ?? "")} data-testid={l.kind === "decision" ? "decide-link" : "pr-link"} {...(l.kind === "merged" ? { target: "_blank", rel: "noreferrer" } : {})}>
                           {l.kind === "decision" ? "Open in Decide" : l.text.replace(/^Merged /, "")}
                         </a>
                       ))}

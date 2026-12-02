@@ -1,3 +1,4 @@
+import { url } from "./base.js";
 import { EventSchema, type Event as FoEvent } from "@founderos/contract";
 
 export type EventsStatus = "connecting" | "live" | "reconnecting";
@@ -37,7 +38,7 @@ const CLOSED = 2;
  * Returns the stop function.
  */
 export function connectEvents(onEvent: (e: FoEvent) => void, onStatus: (s: EventsStatus) => void, opts: ConnectOptions = {}): () => void {
-  const base = opts.url ?? "/api/events";
+  const base = opts.url ?? url("/api/events");
   const retryMs = opts.retryMs ?? 2000;
   const make = opts.make ?? ((u: string): Source => new EventSource(u));
   let lastId: string | undefined;

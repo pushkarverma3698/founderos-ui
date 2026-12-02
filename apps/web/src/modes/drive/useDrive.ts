@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BriefSchema, type Decision } from "@founderos/contract";
 import { parseIntent } from "../../voice/intents.js";
 import { listen } from "../../voice/listen.js";
+import { url } from "../../base.js";
 import { speak, stopSpeaking } from "../../voice/speak.js";
 import { spokenBrief } from "../brief/briefText.js";
 import { decideVoice } from "../decide/voiceIntent.js";
@@ -68,7 +69,7 @@ export function useDrive() {
 
     try {
       try {
-        const res = await fetch("/api/brief");
+        const res = await fetch(url("/api/brief"));
         await say(spokenBrief(BriefSchema.parse(await res.json())));
       } catch {
         // allow-failopen: a missing brief must not stop the decisions; the line says so

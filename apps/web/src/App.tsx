@@ -9,6 +9,7 @@ import { Drive } from "./modes/drive/Drive.js";
 import { Decide } from "./modes/decide/Decide.js";
 import { useDecisions } from "./modes/decide/useDecisions.js";
 import { Watch } from "./modes/watch/Watch.js";
+import { appPath, url } from "./base.js";
 import "./styles.css";
 
 export function App() {
@@ -16,7 +17,7 @@ export function App() {
   const metrics = useMetrics();
 
   useEffect(() => {
-    fetch("/api/health")
+    fetch(url("/api/health"))
       .then((r) => r.json())
       .then((body) => {
         setStatus(HealthSchema.safeParse(body).success ? "ok" : "down");
@@ -24,7 +25,7 @@ export function App() {
       .catch(() => setStatus("down"));
   }, []);
 
-  const path = window.location.pathname;
+  const path = appPath(window.location.pathname);
   const deciding = path === "/decide";
   const decide = useDecisions(deciding);
   const waiting = deciding ? (decide.queue ? decide.queue.length : null) : metrics ? metrics.waiting : null;

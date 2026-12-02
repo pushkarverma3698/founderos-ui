@@ -1,12 +1,13 @@
 import { PushKeySchema } from "@founderos/contract";
+import { url } from "../base.js";
 
 export type PushState = "hidden" | "install" | "ask" | "on" | "blocked";
 
 const post = (path: string, body: unknown) =>
-  fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  fetch(url(path), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 export function registerServiceWorker(): void {
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => undefined); // allow-failopen: no worker only means no push; the app works
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register(url("/sw.js")).catch(() => undefined); // allow-failopen: no worker only means no push; the app works
 }
 
 function urlBase64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
@@ -21,7 +22,7 @@ const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 /** What the switch should show. iPhone only gets Web Push once the app is on the Home Screen. */
 export async function pushState(): Promise<PushState> {
-  const key = await fetch("/api/push/key").then((r) => r.json()).then((b) => PushKeySchema.parse(b), () => undefined);
+  const key = await fetch(url("/api/push/key")).then((r) => r.json()).then((b) => PushKeySchema.parse(b), () => undefined);
   if (!key?.enabled) return "hidden";
   if (isIos() && !standalone()) return "install";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "hidden";
@@ -31,7 +32,7 @@ export async function pushState(): Promise<PushState> {
 }
 
 export async function enablePush(): Promise<PushState> {
-  const key = PushKeySchema.parse(await (await fetch("/api/push/key")).json());
+  const key = PushKeySchema.parse(await (await fetch(url("/api/push/key"))).json());
   if (!key.enabled) return "hidden";
   if ((await Notification.requestPermission()) !== "granted") return "blocked";
   const reg = await navigator.serviceWorker.ready;

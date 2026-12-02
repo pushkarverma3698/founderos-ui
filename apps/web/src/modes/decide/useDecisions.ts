@@ -1,3 +1,4 @@
+import { url } from "../../base.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DecisionActionResultSchema, DecisionListSchema, type Decision } from "@founderos/contract";
 import { queueOf } from "./describe.js";
@@ -15,7 +16,7 @@ export function useDecisions(active: boolean) {
 
   const refresh = useCallback(async () => {
     try {
-      const body: unknown = await (await fetch("/api/decisions")).json();
+      const body: unknown = await (await fetch(url("/api/decisions"))).json();
       const parsed = DecisionListSchema.safeParse(body);
       if (live.current && parsed.success) setQueue(queueOf(parsed.data.decisions));
     } catch {
@@ -35,7 +36,7 @@ export function useDecisions(active: boolean) {
   }, [active, refresh]);
 
   const post = useCallback(async (id: string, path: string, body?: unknown) => {
-    const res = await fetch(`/api/decisions/${id}/${path}`, {
+    const res = await fetch(url(`/api/decisions/${id}/${path}`), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),

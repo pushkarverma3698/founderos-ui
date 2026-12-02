@@ -1,3 +1,4 @@
+import { url } from "../../base.js";
 import { useEffect, useRef } from "react";
 import type { ProjectFacts } from "./model.js";
 
@@ -28,7 +29,7 @@ export function Sheet({ facts, onClose }: { facts: ProjectFacts; onClose: () => 
           <ul>
             {waiting.map((d) => (
               <li key={d.id}>
-                <a href="/decide" data-testid="decide-link">{d.title}</a>
+                <a href={url("/decide")} data-testid="decide-link">{d.title}</a>
                 <span>{d.taskId}</span>
               </li>
             ))}
