@@ -19,6 +19,8 @@ export const BriefProjectSchema = z.object({
   headline: z.string().optional(),
   /** The titles behind the headline, one line. */
   detail: z.string().optional(),
+  /** The release line (beta vs main vs prod), when the project has a beta branch. */
+  release: z.string().optional(),
 });
 export type BriefProject = z.infer<typeof BriefProjectSchema>;
 

@@ -1,4 +1,4 @@
-import type { CiState, Project, Run, RunState } from "@founderos/contract";
+import type { CiState, Project, Release, Run, RunState } from "@founderos/contract";
 
 const MIN = 60_000;
 
@@ -39,8 +39,22 @@ const RUN_ROWS: ReadonlyArray<RunRow> = [
   { project: "pinwheel", routine: "nightly-build", startedMinAgo: 1450, durationMin: 11, state: "ok", prs: [[33, "Smaller hero image"]], ci: "green" },
 ];
 
-export function buildProjects(): Project[] {
+/** Invented release lines. Lantern has a green promotion PR; Harbor is ahead with none; Quill is level; the rest have no beta branch. */
+function mockRelease(id: string, now: number): Release | undefined {
+  const prod = (sha: string, hoursAgo: number) => ({ sha, at: new Date(now - hoursAgo * 60 * MIN).toISOString() });
+  if (id === "lantern") {
+    const next = new Date(now + 90 * MIN);
+    next.setUTCSeconds(0, 0);
+    return { aheadBy: 4, promotionPr: { number: 44, url: "https://example.invalid/lantern/pull/44", ci: "green" }, nextAutomergeAt: next.toISOString(), prod: prod("100efb92c0de", 16) };
+  }
+  if (id === "harbor") return { aheadBy: 2, prod: prod("7ac91d03beef", 70) };
+  if (id === "quill") return { aheadBy: 0, prod: prod("5be20a41cafe", 30) };
+  return undefined;
+}
+
+export function buildProjects(now: number = Date.now()): Project[] {
   return PROJECT_ROWS.map((p) => ({
+    ...(mockRelease(p.id, now) ? { release: mockRelease(p.id, now) } : {}),
     id: p.id,
     name: p.name,
     repo: `example-org/${p.id}`,

@@ -1,5 +1,6 @@
 import type { CiState, PrRef } from "@founderos/contract";
 import type { Exec, LogOnce } from "./exec.js";
+import type { ReleaseInput } from "./release.js";
 
 export type FailedRun = { id: number; name: string; url: string; branch: string; completedAt: string };
 export type OpenPr = PrRef & { openedAt: string };
@@ -11,6 +12,16 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 export function createGithub(exec: Exec, logOnce: LogOnce) {
   async function get(path: string): Promise<unknown> {
     return JSON.parse(await exec("gh", ["api", path]));
+  }
+  /** A 404 is an answer (no such branch or workflow): null. Anything else (rate limit, network) throws. */
+  async function getOr404(path: string): Promise<unknown> {
+    try {
+      return await get(path);
+    } catch (err) {
+      const text = `${String((err as { stderr?: unknown }).stderr ?? "")} ${String(err)}`;
+      if (/HTTP 404|Not Found/i.test(text)) return null;
+      throw err;
+    }
   }
   return {
     /** The PR's head sha now. Throws when the PR cannot be read, so no card is pinned to nothing. */
@@ -37,6 +48,18 @@ export function createGithub(exec: Exec, logOnce: LogOnce) {
         logOnce(`ci:${repo}`, `gh check-runs ${repo}: ${String(err)}`);
         return "none";
       }
+    },
+    /**
+     * The raw release data for a repo whose base is beta: compare main...beta, open PRs to main, the last good deploy run, and CI of the promotion PR if there is one.
+     * 3 calls, 4 with a promotion PR; a repo with no beta branch (404) costs 1. Throws on any error that is not a 404, so the caller keeps its last answer.
+     */
+    async releaseInputs(repo: string): Promise<Omit<ReleaseInput, "nextRun">> {
+      const compare = await getOr404(`repos/${repo}/compare/main...beta?per_page=1`);
+      if (!isRecord(compare) || typeof compare.ahead_by !== "number") return { compare: null, prs: null, deployRun: null };
+      const [prs, deployRun] = await Promise.all([get(`repos/${repo}/pulls?base=main&state=open&per_page=10`), getOr404(`repos/${repo}/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1`)]);
+      const promo = (Array.isArray(prs) ? prs : []).find((p) => isRecord(p) && isRecord(p.head) && typeof p.head.sha === "string" && typeof p.head.ref === "string" && (p.head.ref === "beta" || p.head.ref.startsWith("chore/promote")));
+      const sha = isRecord(promo) && isRecord(promo.head) && typeof promo.head.sha === "string" ? promo.head.sha : undefined;
+      return { compare, prs, deployRun, ...(sha ? { promotionCi: await this.ciState(repo, sha) } : {}) };
     },
     /** Completed runs that ended red on any of `branches`, newest first. One call per repo whatever the branch count. Throws on an unreadable repo so the caller can retry next poll. */
     async failedRuns(repo: string, branches: string[]): Promise<FailedRun[]> {

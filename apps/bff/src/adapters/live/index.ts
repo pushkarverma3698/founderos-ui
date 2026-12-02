@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { collectLines } from "../../brief.js";
-import { IdeaTypeSchema, type Brief, type BriefLine, type Decision, type Event, type IdeaCreated, type IdeaDraft, type IdeaPreview, type Project, type RoutineStart, type Run } from "@founderos/contract";
+import { IdeaTypeSchema, releaseText, type Brief, type BriefLine, type Decision, type Event, type IdeaCreated, type IdeaDraft, type IdeaPreview, type Project, type Release, type RoutineStart, type Run } from "@founderos/contract";
 import { draftIdea, notesFor } from "../../ideas/classify.js";
 import { InvalidInputError, type Adapter, type DecisionAction, type WaitingPr } from "../types.js";
 import { hasDefault } from "../../decision-default.js";
@@ -10,13 +10,16 @@ import { createAutomerge } from "./automerge.js";
 import { createLogins } from "./logins.js";
 import { createGithub } from "./github.js";
 import { createRoutines, UNIT_NAME_RE, type ReadText } from "./routines.js";
+import { releaseLine } from "./release.js";
 import { createTracker } from "./tracker.js";
 
+const spread = (release: Release | undefined): { release?: Release } => (release ? { release } : {});
 const SEEN_RUNS_CAP = 500;
 const CI_POLL_MS = 2 * 60_000; // 5 repos x 30 polls an hour = 150 gh calls
+const RELEASE_POLL_MS = 15 * 60_000; // 5 repos x 5 polls an hour x 3-4 calls = 100 gh calls; the timer is on its own, not the 30 s tick
 const ACK_MS = 24 * 60 * 60_000;
 
-export type LiveOptions = { exec?: Exec; readText?: ReadText; now?: () => number; pollMs?: number; ciPollMs?: number; logOnce?: LogOnce };
+export type LiveOptions = { exec?: Exec; readText?: ReadText; now?: () => number; pollMs?: number; ciPollMs?: number; releasePollMs?: number; logOnce?: LogOnce };
 
 /** Adapter over the real tracker, `gh api` and systemd. Writes only `tracker unblock`, `tracker add` and the one narrow `sudo systemctl start`. */
 export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
@@ -31,6 +34,38 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
   const acked = new Map<string, number>(); // BFF state only: stuck-PR and login items taken as "I'll do it", hidden until they lapse
   const applied = new Map<string, Decision>(); // BFF state only: decisions written this run, shown as done
   const ciCache = new Map<string, { at: number; state: Project["ciState"] }>();
+
+  const releaseCache = new Map<string, { at: number; release: Release | undefined }>();
+  async function nextAutomerge(): Promise<string | null> {
+    try {
+      return await exec("systemctl", ["show", "pr-automerge.timer", "-p", "NextElapseUSecRealtime", "--timestamp=unix"]);
+    } catch {
+      // allow-failopen: without the timer the line just omits "merges itself at"
+      return null;
+    }
+  }
+  /** Always asks GitHub. A failure keeps the last answer, logged once. */
+  async function refreshRelease(repo: string, nextRun: string | null): Promise<Release | undefined> {
+    try {
+      const release = releaseLine({ ...(await github.releaseInputs(repo)), nextRun }, now());
+      releaseCache.set(repo, { at: now(), release });
+      return release;
+    } catch (err) {
+      // allow-failopen: the release line is a hint; the stale one stays until the next poll
+      logOnce(`release:${repo}`, `gh release ${repo}: ${String(err)}`);
+      return releaseCache.get(repo)?.release;
+    }
+  }
+  async function release(repo: string, base: string): Promise<Release | undefined> {
+    if (base === "main") return undefined; // no beta branch, no release line, no calls
+    const hit = releaseCache.get(repo);
+    if (hit && now() - hit.at < RELEASE_POLL_MS) return hit.release;
+    return refreshRelease(repo, await nextAutomerge());
+  }
+  async function pollRelease(): Promise<void> {
+    const nextRun = await nextAutomerge();
+    for (const p of await tracker.projects().catch(() => [])) if (p.base !== "main") await refreshRelease(p.repo, nextRun);
+  }
 
   async function waiting(): Promise<Decision[]> {
     const needs = await tracker.needs();
@@ -85,6 +120,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
           decisionsWaiting: open.filter((d) => d.projectId === p.project).length,
           ...(lastRunAt ? { lastRunAt } : {}),
           ciState: await ci(p.repo, p.base),
+          ...spread(await release(p.repo, p.base)),
         };
       }),
     );
@@ -117,7 +153,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
         .map((p) => {
           const l = lines(p.id);
           if (p.ciState === "red") l.unshift({ kind: "ci-red", text: "CI is red", at: generatedAt });
-          return { projectId: p.id, name: p.name, ciState: p.ciState, lines: l };
+          return { projectId: p.id, name: p.name, ciState: p.ciState, lines: l, ...(p.release ? { release: releaseText(p.release) } : {}) };
         })
         .filter((p) => p.lines.length > 0),
     };
@@ -136,6 +172,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
   let primed = false;
   let timer: ReturnType<typeof setInterval> | undefined;
   let ciTimer: ReturnType<typeof setInterval> | undefined;
+  let releaseTimer: ReturnType<typeof setInterval> | undefined;
   /** One ci.red per run that ended red on a project's base branch (and main) after this poll started. Runs that finished before it are history, not news. */
   async function pollCi(): Promise<void> {
     try {
@@ -253,6 +290,8 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
         startedAt = now();
         void tick();
         void pollCi();
+        void pollRelease();
+        releaseTimer = setInterval(() => void pollRelease(), opts.releasePollMs ?? RELEASE_POLL_MS);
         ciTimer = setInterval(() => void pollCi(), opts.ciPollMs ?? CI_POLL_MS);
         timer = setInterval(() => void tick(), opts.pollMs ?? 30_000);
       }
@@ -263,6 +302,8 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
           timer = undefined;
           clearInterval(ciTimer);
           ciTimer = undefined;
+          clearInterval(releaseTimer);
+          releaseTimer = undefined;
           seen.clear();
           seenRuns.clear();
           primed = false;
