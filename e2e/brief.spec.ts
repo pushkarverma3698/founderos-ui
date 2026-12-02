@@ -84,3 +84,24 @@ test("brief: empty state says when it was last seen", async ({ page }, info) => 
   await page.waitForTimeout(500);
   await page.screenshot({ path: `e2e-screenshots/brief-empty-${info.project.name}.png` });
 });
+
+test("brief: every merged line has one proof badge; a tap shows the bullets and the checks link", async ({ page }, info) => {
+  await page.context().setExtraHTTPHeaders({ "Tailscale-User-Login": `proof-${info.project.name}@example.com` });
+  await page.goto("/brief");
+  await expect(page.getByTestId("pr-link").first()).toBeVisible();
+  expect(await page.getByTestId("proof-badge").count()).toBe(await page.getByTestId("pr-link").count());
+  const texts = await page.getByTestId("proof-badge").allInnerTexts();
+  expect(texts).toContain("Verified");
+  expect(texts).toContain("No proof");
+  expect(texts.some((t) => /^\d+ not verified: \S/.test(t))).toBe(true);
+  const gap = page.getByTestId("proof-badge").filter({ hasText: "not verified" }).first();
+  await gap.scrollIntoViewIfNeeded();
+  await gap.click();
+  const panel = page.getByTestId("proof-panel");
+  await expect(panel).toContainText("How it was verified");
+  await expect(panel).toContainText("Not verified");
+  await expect(panel.getByTestId("proof-checks")).toHaveAttribute("href", /\/pull\/\d+\/checks$/);
+  await panel.getByTestId("proof-checks").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `e2e-screenshots/brief-proof-${info.project.name}.png` });
+});

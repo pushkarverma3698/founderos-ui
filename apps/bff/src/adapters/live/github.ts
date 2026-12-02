@@ -1,4 +1,4 @@
-import type { CiState, PrRef } from "@founderos/contract";
+import { parseProof, type CiState, type PrRef } from "@founderos/contract";
 import type { Exec, LogOnce } from "./exec.js";
 
 export type FailedRun = { id: number; name: string; url: string; branch: string; completedAt: string };
@@ -72,7 +72,7 @@ export function createGithub(exec: Exec, logOnce: LogOnce) {
         const out: MergedPr[] = [];
         for (const p of Array.isArray(body) ? body : []) {
           if (isRecord(p) && typeof p.number === "number" && typeof p.title === "string" && typeof p.html_url === "string" && typeof p.merged_at === "string") {
-            out.push({ number: p.number, title: p.title, url: p.html_url, mergedAt: p.merged_at });
+            out.push({ number: p.number, title: p.title, url: p.html_url, mergedAt: p.merged_at, proof: parseProof(typeof p.body === "string" ? p.body : "", p.html_url) });
           }
         }
         return out;
