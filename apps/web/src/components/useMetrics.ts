@@ -16,6 +16,7 @@ export function useMetrics(): Metrics | null {
           const parsed = MetricsSchema.safeParse(body);
           if (live && parsed.success) setMetrics(parsed.data);
         })
+        // allow-failopen: a missed refresh keeps the last metrics; the next tick retries
         .catch(() => undefined);
     void load();
     const timer = setInterval(() => void load(), REFRESH_MS);
