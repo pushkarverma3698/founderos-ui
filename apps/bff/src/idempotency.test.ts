@@ -1,0 +1,49 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMockAdapter } from "./adapters/mock.js";
+import { createApp } from "./app.js";
+
+const send = (app: ReturnType<typeof createApp>, path: string, key?: string, body?: unknown) =>
+  app.request(path, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+describe("Idempotency-Key on decision actions", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("a retried key returns the first result and writes once", async () => {
+    const mock = createMockAdapter();
+    const apply = vi.fn(mock.applyDecision);
+    const app = createApp({ ...mock, applyDecision: apply });
+    const first = await send(app, "/api/decisions/d-001/answer", "k-1", { text: "Hosted" });
+    expect(first.status).toBe(200);
+    const retry = await send(app, "/api/decisions/d-001/answer", "k-1", { text: "Hosted" });
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toEqual(await first.json());
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(apply).toHaveBeenCalledTimes(1);
+    // After the write is done the same key still replays, it does not turn into a 409.
+    expect((await send(app, "/api/decisions/d-001/answer", "k-1", { text: "Hosted" })).status).toBe(200);
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("without a key a second answer is still refused", async () => {
+    const app = createApp(createMockAdapter());
+    expect((await send(app, "/api/decisions/d-001/later")).status).toBe(200);
+    expect((await send(app, "/api/decisions/d-001/later")).status).toBe(409);
+  });
+
+  it("a different key on the same decision is a new request, so it gets the 409", async () => {
+    const app = createApp(createMockAdapter());
+    expect((await send(app, "/api/decisions/d-001/later", "a")).status).toBe(200);
+    expect((await send(app, "/api/decisions/d-001/later", "b")).status).toBe(409);
+  });
+
+  it("the same key on another decision is not a replay", async () => {
+    const app = createApp(createMockAdapter());
+    expect((await send(app, "/api/decisions/d-001/later", "k")).status).toBe(200);
+    expect((await send(app, "/api/decisions/d-002/later", "k")).status).toBe(200);
+  });
+});
