@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { collectLines } from "../../brief.js";
 import { IdeaTypeSchema, type Brief, type BriefLine, type Decision, type Event, type IdeaCreated, type IdeaDraft, type IdeaPreview, type Project, type RoutineStart, type Run } from "@founderos/contract";
 import { draftIdea, notesFor } from "../../ideas/classify.js";
@@ -5,9 +6,13 @@ import { InvalidInputError, type Adapter, type DecisionAction } from "../types.j
 import { hasDefault } from "../../decision-default.js";
 import { parseDecisionId, toDecision } from "./decisions.js";
 import { createLogOnce, realExec, type Exec, type LogOnce } from "./exec.js";
+import { createAutomerge } from "./automerge.js";
+import { createLogins } from "./logins.js";
 import { createGithub } from "./github.js";
 import { createRoutines, UNIT_NAME_RE, type ReadText } from "./routines.js";
 import { createTracker } from "./tracker.js";
+
+const ACK_MS = 24 * 60 * 60_000;
 
 export type LiveOptions = { exec?: Exec; readText?: ReadText; now?: () => number; pollMs?: number; logOnce?: LogOnce };
 
@@ -19,6 +24,9 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
   const tracker = createTracker(exec);
   const github = createGithub(exec, logOnce);
   const routines = createRoutines(exec, logOnce, opts.readText);
+  const automerge = createAutomerge(exec, logOnce);
+  const logins = createLogins(opts.readText ?? ((p) => readFile(p, "utf8")), logOnce);
+  const acked = new Map<string, number>(); // BFF state only: stuck-PR and login items taken as "I'll do it", hidden until they lapse
   const applied = new Map<string, Decision>(); // BFF state only: decisions written this run, shown as done
   const ciCache = new Map<string, { at: number; state: Project["ciState"] }>();
 
@@ -31,7 +39,9 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
         if (want.has(row.task ?? "") && row.status === "Blocked") out.push(toDecision(project, row, now()));
       }
     }
-    return out.sort((a, b) => a.askedAt.localeCompare(b.askedAt));
+    const t = now();
+    const extra = [...(await automerge.stuck(t)), ...(await logins.expiring(t))].filter((d) => (acked.get(d.id) ?? 0) <= t);
+    return [...out, ...extra].sort((a, b) => a.askedAt.localeCompare(b.askedAt));
   }
 
   const listDecisions = async (): Promise<Decision[]> => {
@@ -133,6 +143,12 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     async applyDecision(id: string, action: DecisionAction): Promise<void> {
       const ref = parseDecisionId(id);
       const d = (await waiting()).find((x) => x.id === id);
+      if (d && d.kind && d.kind !== "tracker") {
+        // Nothing to write: the PR or the login is fixed by hand. Taking the default or answering says "I'll do it" and hides the item for a day; it returns if still true.
+        acked.set(id, now() + ACK_MS);
+        applied.set(id, { ...d, status: "done" });
+        return;
+      }
       if (!ref || !d) throw new Error(`no waiting tracker row for ${id}`);
       if (action.kind === "default") {
         if (!hasDefault(d)) throw new Error(`${id} has no default to take`);
