@@ -28,7 +28,9 @@ export function App() {
   const deciding = path === "/decide";
   const decide = useDecisions(deciding);
   const waiting = deciding ? (decide.queue ? decide.queue.length : null) : metrics ? metrics.waiting : null;
-  if (path === "/drive" || new URLSearchParams(window.location.search).get("drive") === "1") return <Drive />;
+  // ?drive=1 opens Drive anywhere except Watch, where it asks for Watch's own car list.
+  const driveParam = new URLSearchParams(window.location.search).get("drive") === "1";
+  if (path === "/drive" || (driveParam && path !== "/watch")) return <Drive />;
   return (
     <div className="shell">
       <Header waiting={waiting} status={status} path={path} />
