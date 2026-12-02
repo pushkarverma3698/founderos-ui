@@ -12,6 +12,7 @@ import { createGithub } from "./github.js";
 import { createRoutines, UNIT_NAME_RE, type ReadText } from "./routines.js";
 import { createTracker } from "./tracker.js";
 
+const SEEN_RUNS_CAP = 500;
 const ACK_MS = 24 * 60 * 60_000;
 
 export type LiveOptions = { exec?: Exec; readText?: ReadText; now?: () => number; pollMs?: number; logOnce?: LogOnce };
@@ -117,9 +118,39 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
 
   const listeners = new Set<(event: Event) => void>();
   const seen = new Set<string>();
+  const seenRuns = new Map<string, number>(); // run key -> when first seen; capped so it cannot grow forever
+  let startedAt = 0;
   let primed = false;
   let timer: ReturnType<typeof setInterval> | undefined;
+  /** One ci.red per run that ended red on a project's base branch (and main) after this poll started. Runs that finished before it are history, not news. */
+  async function pollCi(): Promise<void> {
+    try {
+      for (const p of await tracker.projects()) {
+        for (const branch of new Set([p.base, "main"])) {
+          const key = (id: number) => `${p.repo}#${id}`;
+          let runs;
+          try {
+            runs = await github.failedRuns(p.repo, branch);
+          } catch (err) {
+            // allow-failopen: one unreadable repo must not stop the others; the next poll retries
+            logOnce(`runs:${p.repo}:${branch}`, `gh runs ${p.repo} ${branch}: ${String(err)}`);
+            continue;
+          }
+          for (const r of runs) {
+            if (seenRuns.has(key(r.id)) || Date.parse(r.completedAt) < startedAt) continue;
+            seenRuns.set(key(r.id), now());
+            for (const l of listeners) l({ type: "ci.red", at: r.completedAt, projectId: p.project, runId: r.id, pr: { number: r.id, title: `${r.name} on ${r.branch}`, url: r.url } });
+          }
+        }
+      }
+      while (seenRuns.size > SEEN_RUNS_CAP) seenRuns.delete(seenRuns.keys().next().value as string);
+    } catch (err) {
+      // allow-failopen: the next poll retries
+      logOnce("poll-ci", `ci poll: ${String(err)}`);
+    }
+  }
   async function tick(): Promise<void> {
+    await pollCi();
     try {
       for (const d of await waiting()) {
         if (primed && !seen.has(d.id)) for (const l of listeners) l({ type: "decision.new", at: d.askedAt, decision: d });
@@ -187,6 +218,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     subscribe(listener: (event: Event) => void) {
       listeners.add(listener);
       if (!timer) {
+        startedAt = now();
         void tick();
         timer = setInterval(() => void tick(), opts.pollMs ?? 30_000);
       }
@@ -196,6 +228,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
           clearInterval(timer);
           timer = undefined;
           seen.clear();
+          seenRuns.clear();
           primed = false;
         }
       };

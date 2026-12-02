@@ -1,0 +1,9 @@
+{
+ "total_count": 4,
+ "workflow_runs": [
+  {"id": 9003, "name": "CI", "head_branch": "beta", "status": "completed", "conclusion": "failure", "html_url": "https://github.com/example-org/lantern/actions/runs/9003", "updated_at": "2026-12-01T12:05:00Z"},
+  {"id": 9002, "name": "CI", "head_branch": "beta", "status": "completed", "conclusion": "success", "html_url": "https://github.com/example-org/lantern/actions/runs/9002", "updated_at": "2026-12-01T12:03:00Z"},
+  {"id": 9001, "name": "CI", "head_branch": "beta", "status": "completed", "conclusion": "failure", "html_url": "https://github.com/example-org/lantern/actions/runs/9001", "updated_at": "2026-11-30T09:00:00Z"},
+  {"id": 9000, "name": "CI", "head_branch": "beta", "status": "completed", "conclusion": "cancelled", "html_url": "https://github.com/example-org/lantern/actions/runs/9000", "updated_at": "2026-12-01T12:04:00Z"}
+ ]
+}

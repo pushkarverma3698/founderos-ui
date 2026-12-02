@@ -43,6 +43,7 @@ function describe(event: Event): { id: string; row: Omit<Row, "queuedAt"> } | un
   }
   if (event.type === "ci.red") {
     const { pr } = event;
+    if (event.runId !== undefined) return { id: `ci:${event.projectId}:run:${event.runId}`, row: { kind: "ci", text: `CI red: ${pr.title}`, url: pr.url } };
     return { id: `ci:${event.projectId}:${pr.number}`, row: { kind: "ci", text: `CI red on #${pr.number} ${pr.title}`, url: pr.url } };
   }
   return undefined;
