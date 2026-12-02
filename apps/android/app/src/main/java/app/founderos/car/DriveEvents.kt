@@ -43,6 +43,15 @@ object DriveEvents {
     /** Only the car picked in settings counts. Addresses compare ignoring case. */
     fun isCar(car: String?, address: String): Boolean = car != null && car.equals(address, ignoreCase = true)
 
+    const val MAX_FIX_AGE_MS = 10 * 60 * 1000L
+    const val FIX_TIMEOUT_MS = 20_000L
+
+    /** A fix is usable when it is no older than maxAgeMs. A time in the future (clock skew) is not trusted. */
+    fun freshEnough(fixTimeMs: Long, nowMs: Long, maxAgeMs: Long = MAX_FIX_AGE_MS): Boolean {
+        val age = nowMs - fixTimeMs
+        return age in 0..maxAgeMs
+    }
+
     fun reduce(open: Drive?, car: String?, address: String, connected: Boolean, atMs: Long, loc: Loc?, newId: () -> String): Step {
         if (!isCar(car, address)) return Step(open, null)
         if (connected) {

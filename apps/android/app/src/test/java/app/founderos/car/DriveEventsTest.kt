@@ -78,4 +78,15 @@ class DriveEventsTest {
         assertEquals(mapOf("lat" to 1.5, "lng" to 2.5), f["start"])
         assertFalse(f.containsKey("end"))
     }
+
+    @Test fun freshEnoughRejectsStaleAndFutureFixes() {
+        val now = 10_000_000L
+        assertTrue(DriveEvents.freshEnough(now - 1_000, now))
+        assertTrue(DriveEvents.freshEnough(now - 600_000, now))
+        assertFalse(DriveEvents.freshEnough(now - 600_001, now))
+        assertFalse(DriveEvents.freshEnough(now - 3 * 3_600_000, now))
+        assertFalse(DriveEvents.freshEnough(now + 1, now))
+        assertTrue(DriveEvents.freshEnough(now - 5_000, now, maxAgeMs = 5_000))
+        assertFalse(DriveEvents.freshEnough(now - 5_001, now, maxAgeMs = 5_000))
+    }
 }
