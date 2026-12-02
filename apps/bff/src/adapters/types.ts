@@ -3,6 +3,9 @@ import type { Brief, Decision, Event, IdeaCreated, IdeaDraft, IdeaPreview, Proje
 /** What the adapter is asked to write once the BFF's undo window has closed. "later" never reaches it. */
 export type DecisionAction = { kind: "default" } | { kind: "answer"; text: string };
 
+/** An open PR that waits on the founder. `id` matches the stuck-PR decision id for the same PR, so the two never show twice. */
+export type WaitingPr = { id: string; project: string; number: number; title: string; url: string; openedAt: string };
+
 /** The one seam between the BFF and a task source. Mock today, the real tracker later. */
 export interface Adapter {
   getBrief(since: Date): Promise<Brief>;
@@ -26,6 +29,8 @@ export interface Adapter {
   mergePr?(projectId: string, pr: number, headSha: string): Promise<{ merged: true; sha: string }>;
   /** Records a spend. Only the mock has one; the live adapter never moves money, so confirm hands off to FounderOS. */
   recordSpend?(what: string, amount: number): Promise<{ recorded: true }>;
+  /** Optional: open PRs waiting on his review or merge, one `gh` call per repo. Missing means none. */
+  listWaitingPrs?(): Promise<WaitingPr[]>;
   /** Returns the unsubscribe function. */
   subscribe(listener: (event: Event) => void): () => void;
 }

@@ -2,16 +2,29 @@ import type { CiState, PrRef } from "@founderos/contract";
 import type { Exec, LogOnce } from "./exec.js";
 
 export type FailedRun = { id: number; name: string; url: string; branch: string; completedAt: string };
+export type OpenPr = PrRef & { openedAt: string };
 export type MergedPr = PrRef & { mergedAt: string };
 const FAILED = new Set(["failure", "timed_out", "cancelled", "action_required", "startup_failure"]);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
-/** Read-only `gh api` GETs as the running user. A failure shows as "none" (or no PRs), logged once. */
+/** `gh api` GETs as the running user; a failure shows as "none" (or no PRs), logged once. The one write is `merge`, after his yes. */
 export function createGithub(exec: Exec, logOnce: LogOnce) {
   async function get(path: string): Promise<unknown> {
     return JSON.parse(await exec("gh", ["api", path]));
   }
   return {
+    /** The PR's head sha now. Throws when the PR cannot be read, so no card is pinned to nothing. */
+    async prHead(repo: string, pr: number): Promise<string> {
+      const body = await get(`repos/${repo}/pulls/${pr}`);
+      if (!isRecord(body) || !isRecord(body.head) || typeof body.head.sha !== "string") throw new Error(`gh: no head for ${repo}#${pr}`);
+      return body.head.sha;
+    },
+    /** A merge commit (never squash), only at the head he heard read back: GitHub refuses if it moved. Returns the merge commit sha. */
+    async merge(repo: string, pr: number, headSha: string): Promise<string> {
+      await exec("gh", ["pr", "merge", String(pr), "-R", repo, "--merge", "--match-head-commit", headSha]);
+      const body = await get(`repos/${repo}/pulls/${pr}`);
+      return isRecord(body) && typeof body.merge_commit_sha === "string" ? body.merge_commit_sha : headSha;
+    },
     async ciState(repo: string, base: string): Promise<CiState> {
       try {
         const body = await get(`repos/${repo}/commits/${base}/check-runs?per_page=100`);
@@ -35,6 +48,23 @@ export function createGithub(exec: Exec, logOnce: LogOnce) {
         }
       }
       return out;
+    },
+    /** Open, non-draft PRs that no auto-merge will land: the ones waiting for a human. One call per repo; an unreadable repo gives none, logged once. */
+    async openPrs(repo: string): Promise<OpenPr[]> {
+      try {
+        const body = await get(`repos/${repo}/pulls?state=open&per_page=50`);
+        const out: OpenPr[] = [];
+        for (const p of Array.isArray(body) ? body : []) {
+          if (isRecord(p) && p.draft !== true && !p.auto_merge && typeof p.number === "number" && typeof p.title === "string" && typeof p.html_url === "string" && typeof p.created_at === "string") {
+            out.push({ number: p.number, title: p.title, url: p.html_url, openedAt: p.created_at });
+          }
+        }
+        return out;
+      } catch (err) {
+        // allow-failopen: Needs you still lists every other source when one repo cannot be read
+        logOnce(`open:${repo}`, `gh open pulls ${repo}: ${String(err)}`);
+        return [];
+      }
     },
     async mergedPrs(repo: string): Promise<MergedPr[]> {
       try {

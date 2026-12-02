@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { collectLines } from "../../brief.js";
 import { IdeaTypeSchema, type Brief, type BriefLine, type Decision, type Event, type IdeaCreated, type IdeaDraft, type IdeaPreview, type Project, type RoutineStart, type Run } from "@founderos/contract";
 import { draftIdea, notesFor } from "../../ideas/classify.js";
-import { InvalidInputError, type Adapter, type DecisionAction } from "../types.js";
+import { InvalidInputError, type Adapter, type DecisionAction, type WaitingPr } from "../types.js";
 import { hasDefault } from "../../decision-default.js";
 import { parseDecisionId, toDecision } from "./decisions.js";
 import { createLogOnce, realExec, type Exec, type LogOnce } from "./exec.js";
@@ -65,6 +65,12 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     if (!(await tracker.projects()).some((p) => p.project === id)) throw new InvalidInputError(`unknown project ${id}`);
   }
 
+  async function repoOf(id: string): Promise<string> {
+    const p = (await tracker.projects()).find((x) => x.project === id);
+    if (!p) throw new InvalidInputError(`unknown project ${id}`);
+    return p.repo;
+  }
+
   async function listProjects(): Promise<Project[]> {
     const [projects, open, notes] = await Promise.all([tracker.projects(), waiting(), routines.lastNotes()]);
     return Promise.all(
@@ -114,6 +120,12 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
         })
         .filter((p) => p.lines.length > 0),
     };
+  }
+
+  async function listWaitingPrs(): Promise<WaitingPr[]> {
+    const projects = await tracker.projects();
+    const lists = await Promise.all(projects.map(async (p) => (await github.openPrs(p.repo)).map((pr): WaitingPr => ({ id: `pr-${p.repo.split("/").pop()}-${pr.number}`, project: p.project, number: pr.number, title: pr.title, url: pr.url, openedAt: pr.openedAt }))));
+    return lists.flat();
   }
 
   const listeners = new Set<(event: Event) => void>();
@@ -171,6 +183,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
       return (await listProjects()).find((p) => p.id === id);
     },
     listRuns,
+    listWaitingPrs,
     async applyDecision(id: string, action: DecisionAction): Promise<void> {
       const ref = parseDecisionId(id);
       const d = (await waiting()).find((x) => x.id === id);
@@ -188,6 +201,26 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
         await tracker.unblock(ref.project, ref.task, { note: action.text });
       }
       applied.set(id, { ...d, status: "done" });
+    },
+    async prHead(projectId: string, pr: number): Promise<string> {
+      const repo = await repoOf(projectId);
+      try {
+        return await github.prHead(repo, pr);
+      } catch {
+        throw new InvalidInputError(`I can't find PR ${pr} on ${projectId}`);
+      }
+    },
+    /** Runs only from a card he said yes to. Green CI at the pinned head first: the founder's merge rule, not a prompt. */
+    async mergePr(projectId: string, pr: number, headSha: string) {
+      const repo = await repoOf(projectId);
+      const state = await github.ciState(repo, headSha);
+      if (state !== "green") throw new InvalidInputError(`CI is ${state === "red" ? "red" : "not green yet"} on PR ${pr}, so I did not merge it`);
+      try {
+        return { merged: true as const, sha: await github.merge(repo, pr, headSha) };
+      } catch (err) {
+        const why = String((err as { stderr?: unknown }).stderr ?? (err as Error).message ?? err).split("\n").find((l) => l.trim()) ?? "unknown error";
+        throw new InvalidInputError(`GitHub refused the merge: ${why.trim()}`);
+      }
     },
     async parkTask(projectId: string, taskId: string): Promise<void> {
       await knownProject(projectId);

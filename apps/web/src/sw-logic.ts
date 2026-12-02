@@ -27,7 +27,7 @@ export function targetUrl(url: string, origin: string): string {
 }
 
 /** Reads the worker keeps a copy of, so the last state is readable offline. Never a write, never the live stream. */
-export const CACHED_READS = ["api/brief", "api/decisions", "api/projects", "api/runs"] as const;
+export const CACHED_READS = ["api/brief", "api/decisions", "api/needs", "api/projects", "api/runs"] as const;
 
 export type Kind = "api" | "page" | "asset" | "other";
 
