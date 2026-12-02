@@ -142,6 +142,11 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
       }
       applied.set(id, { ...d, status: "done" });
     },
+    async parkTask(projectId: string, taskId: string): Promise<void> {
+      await knownProject(projectId);
+      if (!/^T-\d+$/.test(taskId)) throw new InvalidInputError(`bad task id ${JSON.stringify(taskId)}`);
+      await tracker.park(projectId, taskId);
+    },
     async previewIdea(text: string): Promise<IdeaPreview> {
       const names = (await tracker.projects()).map((p) => p.project);
       const { projectId, matched, type, card } = draftIdea(text, names.map((id) => ({ id, name: id })));

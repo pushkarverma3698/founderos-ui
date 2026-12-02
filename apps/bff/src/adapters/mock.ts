@@ -119,6 +119,17 @@ export function createMockAdapter(opts: MockOptions = {}): Adapter {
       started.add(projectId);
       return { projectId, state: "started", watchUrl };
     },
+    async parkTask(projectId: string) {
+      if (!projects.some((p) => p.id === projectId)) throw new InvalidInputError(`unknown project ${projectId}`);
+    },
+    async rerunCi(projectId: string) {
+      if (!projects.some((p) => p.id === projectId)) throw new InvalidInputError(`unknown project ${projectId}`);
+      return { projectId, state: "started" as const };
+    },
+    async prHead(projectId: string, pr: number) {
+      if (!projects.some((p) => p.id === projectId)) throw new InvalidInputError(`unknown project ${projectId}`);
+      return `mock${pr.toString(16).padStart(8, "0")}`;
+    },
     subscribe(listener) {
       listeners.add(listener);
       timer ??= setInterval(step, eventEveryMs);

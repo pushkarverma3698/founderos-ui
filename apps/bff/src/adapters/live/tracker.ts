@@ -47,6 +47,10 @@ export function createTracker(exec: Exec) {
       const url = out.split("\n").map((l) => l.trim()).find((l) => /^https:\/\//.test(l));
       return { cardId: id, ...(url ? { url } : {}) };
     },
+    async park(project: string, task: string): Promise<void> {
+      if (!TASK_RE.test(task)) throw new Error(`bad task id ${task}`);
+      await exec("tracker", ["park", task, "--project", project]);
+    },
     async unblock(project: string, task: string, how: { note: string } | { takeDefault: true }): Promise<void> {
       if (!TASK_RE.test(task)) throw new Error(`bad task id ${task}`);
       const tail = "note" in how ? [`--note=${how.note}`] : ["--take-default"];

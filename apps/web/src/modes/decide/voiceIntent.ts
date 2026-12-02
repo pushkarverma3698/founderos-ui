@@ -1,5 +1,4 @@
-import type { Decision } from "@founderos/contract";
-import type { Intent } from "../../voice/intents.js";
+import type { Decision, Intent } from "@founderos/contract";
 import { detailLines, isGated } from "./describe.js";
 import type { Choice } from "./useDecisions.js";
 
