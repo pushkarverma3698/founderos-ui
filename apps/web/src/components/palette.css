@@ -10,8 +10,9 @@
 .palette label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--c-text-muted); }
 .palette h2 { margin: 0; font: 600 18px var(--f-display); }
 .palette__row { display: flex; gap: 8px; }
-.palette__row button { flex: 1; min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(--c-accent); background: var(--c-accent-soft); color: var(--c-text); font: 600 15px var(--f-body); cursor: pointer; }
+.palette__row button, .palette__card button { flex: 1; min-height: 44px; border-radius: var(--r-pill); border: 1px solid var(--c-accent); background: var(--c-accent-soft); color: var(--c-text); font: 600 15px var(--f-body); cursor: pointer; }
 .palette__card { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--c-warm); background: var(--c-warm-soft); display: flex; flex-direction: column; gap: 4px; }
 .palette__card p { margin: 0; }
 .palette__out { margin: 0; }
 .palette__err { margin: 0; color: var(--c-down); }
+.palette__card button { margin-top: 6px; } .palette__card button:disabled { opacity: .5; }

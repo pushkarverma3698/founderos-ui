@@ -110,7 +110,7 @@ describe("POST /api/commands/confirm", () => {
     const merge = vi.spyOn(adapter, "mergePr");
     const app = setup(adapter);
     const cardId = await issue(app, "merge-pr", MERGE);
-    vi.spyOn(adapter, "prHead").mockResolvedValue("moved000");
+    vi.spyOn(adapter as Required<Adapter>, "prHead").mockResolvedValue("moved000");
     const res = await confirm(app, cardId);
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: expect.stringMatching(/head/) });
@@ -138,8 +138,7 @@ describe("POST /api/commands/confirm", () => {
 
   it("spend on an adapter with no spend path hands off to FounderOS and has no side effect", async () => {
     const adapter = createMockAdapter();
-    const { recordSpend: _r, ...rest } = adapter;
-    const app = setup(rest as Adapter);
+    const app = setup({ ...adapter, recordSpend: undefined } as Adapter);
     const cardId = await issue(app, "spend", { projectId: "lantern", what: "domain", amount: 900 });
     const res = await confirm(app, cardId);
     expect(res.status).toBe(200);
@@ -159,8 +158,7 @@ describe("POST /api/commands/confirm", () => {
 
   it("merge-pr on an adapter with no merge path answers 501 and runs nothing", async () => {
     const adapter = createMockAdapter();
-    const { mergePr: _m, ...rest } = adapter;
-    const app = setup(rest as Adapter);
+    const app = setup({ ...adapter, mergePr: undefined } as Adapter);
     const cardId = await issue(app, "merge-pr", MERGE);
     expect((await confirm(app, cardId)).status).toBe(501);
   });

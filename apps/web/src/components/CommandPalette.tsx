@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CommandListSchema, CommandResultSchema, type CommandInfo, type TapCard } from "@founderos/contract";
+import { CommandListSchema, CommandResultSchema, ConfirmResultSchema, TAP_HEADER, type CommandInfo, type TapCard } from "@founderos/contract";
 import { url } from "../base.js";
 import { entriesFor, type Entry } from "./paletteModel.js";
 import "./palette.css";
 
-type Shown = { text: string } | { card: TapCard };
+type Shown = { text: string; link?: string } | { card: TapCard; cardId?: string };
 
 function summarize(data: unknown): string {
   if (typeof data === "object" && data !== null && "text" in data && typeof data.text === "string") return data.text;
@@ -21,6 +21,7 @@ export function CommandPalette() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [shown, setShown] = useState<Shown>();
   const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -64,11 +65,35 @@ export function CommandPalette() {
       const body: unknown = await res.json();
       const r = CommandResultSchema.safeParse(body);
       if (!r.success) setError(typeof body === "object" && body !== null && "error" in body ? String(body.error) : "That did not work");
-      else if (r.data.status === "needs_tap") setShown({ card: r.data.card });
+      else if (r.data.status === "needs_tap") setShown({ card: r.data.card, cardId: r.data.cardId });
       else if (r.data.status === "ok") setShown({ text: summarize(r.data.data) });
       else setShown({ text: r.data.message });
     } catch {
       setError("The BFF did not answer");
+    }
+  };
+
+  /** The tap. Sends the card id the BFF issued; the BFF re-checks the card and decides what runs. */
+  const confirm = async (cardId: string) => {
+    setError(undefined);
+    setBusy(true);
+    try {
+      const res = await fetch(url("/api/commands/confirm"), {
+        method: "POST",
+        headers: { "content-type": "application/json", [TAP_HEADER]: "1" },
+        body: JSON.stringify({ cardId, channel: "palette" }),
+      });
+      const body: unknown = await res.json();
+      const r = ConfirmResultSchema.safeParse(body);
+      if (r.success) setShown({ text: r.data.message, link: r.data.status === "handoff" ? r.data.link : undefined });
+      else {
+        setShown(undefined); // the card is spent either way; ask again for a fresh one
+        setError(typeof body === "object" && body !== null && "error" in body ? String(body.error) : "That did not work");
+      }
+    } catch {
+      setError("The BFF did not answer");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -164,12 +189,21 @@ export function CommandPalette() {
             </div>
           </form>
         )}
-        {shown && "text" in shown && <p className="palette__out" data-testid="palette-result">{shown.text}</p>}
+        {shown && "text" in shown && (
+          <p className="palette__out" data-testid="palette-result">
+            {shown.text} {shown.link && <a href={url(shown.link)} data-testid="palette-link">Open FounderOS approval</a>}
+          </p>
+        )}
         {shown && "card" in shown && (
           <div className="palette__card" data-testid="palette-card">
             <strong>Tier {shown.card.tier}: needs your tap</strong>
             <p>{shown.card.summary}</p>
-            <small>Nothing ran. Confirm it on its own card; this one expires in 5 minutes.</small>
+            <small>Nothing has run. Confirm runs it once; this card expires in 5 minutes.</small>
+            {shown.cardId && (
+              <button type="button" data-testid="palette-confirm" disabled={busy} onClick={() => void confirm(shown.cardId as string)}>
+                Confirm
+              </button>
+            )}
           </div>
         )}
         {error && <p className="palette__err" role="alert">{error}</p>}

@@ -130,6 +130,14 @@ export function createMockAdapter(opts: MockOptions = {}): Adapter {
       if (!projects.some((p) => p.id === projectId)) throw new InvalidInputError(`unknown project ${projectId}`);
       return `mock${pr.toString(16).padStart(8, "0")}`;
     },
+    async mergePr(projectId: string, pr: number, headSha: string) {
+      if (!projects.some((p) => p.id === projectId)) throw new InvalidInputError(`unknown project ${projectId}`);
+      if (headSha !== `mock${pr.toString(16).padStart(8, "0")}`) throw new InvalidInputError("the PR head moved");
+      return { merged: true as const, sha: headSha };
+    },
+    async recordSpend() {
+      return { recorded: true as const };
+    },
     subscribe(listener) {
       listeners.add(listener);
       timer ??= setInterval(step, eventEveryMs);
