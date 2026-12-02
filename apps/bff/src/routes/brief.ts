@@ -1,10 +1,18 @@
 import { Hono } from "hono";
-import { MarkSeenBodySchema, SeenSchema } from "@founderos/contract";
+import { driveSummary, MarkSeenBodySchema, SeenSchema, type DriveSummary } from "@founderos/contract";
 import { brief } from "../commands/reads.js";
 import type { Deps } from "./deps.js";
 
 /** Tailscale Serve names the user; with no header (dev, mock, e2e) there is one local user. */
 export const userOf = (header: string | undefined): string => header?.trim().toLowerCase() || "local";
+
+/** The last finished drive's sentence, for the next Brief. */
+async function lastDrive(deps: Deps, user: string): Promise<{ drive?: DriveSummary }> {
+  const trip = deps.trips.list(user).trips.find((t) => t.endedAt);
+  if (!trip) return {};
+  const waiting = (await deps.decisions.list()).filter((d) => d.status === "waiting").length;
+  return { drive: { tripId: trip.id, text: driveSummary(deps.journal.list(user), trip, waiting) } };
+}
 
 export function briefRoutes(deps: Deps): Hono {
   const { seen } = deps;
@@ -14,7 +22,8 @@ export function briefRoutes(deps: Deps): Hono {
     const since = raw === undefined ? undefined : new Date(raw);
     if (since && Number.isNaN(since.getTime())) return c.json({ error: "since must be an ISO timestamp" }, 400);
     const out = await brief(deps, { since });
-    return out.ok ? c.json(out.data) : c.json({ error: out.error }, 400);
+    if (!out.ok) return c.json({ error: out.error }, 400);
+    return c.json({ ...out.data, ...(await lastDrive(deps, userOf(c.req.header("Tailscale-User-Login")))) });
   });
   r.post("/api/brief/seen", async (c) => {
     const body = MarkSeenBodySchema.safeParse(await c.req.json().catch(() => ({})));

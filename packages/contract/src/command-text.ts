@@ -7,6 +7,7 @@ const READS: [CommandId, string[]][] = [
   ["brief", ["brief", "brief me", "the brief", "what happened", "what happened overnight", "catch me up", "catch up"]],
   ["status", ["status", "how is it going", "how are things", "how are we doing", "what is running", "whats running"]],
   ["waiting", ["waiting", "what is waiting", "whats waiting", "what needs me", "what needs me now", "what is blocked", "what do you need from me"]],
+  ["release", ["is it promoted", "is it in prod", "is it in production", "what is in prod", "whats in prod", "what is in production", "release", "release line"]],
 ];
 const LOOKUP = new Map(READS.flatMap(([id, list]) => list.map((p) => [p, id] as const)));
 

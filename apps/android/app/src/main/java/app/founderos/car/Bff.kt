@@ -32,6 +32,9 @@ class Bff(private val baseUrl: String) {
         }
     }
 
+    /** GET /api/trips/:id/summary: the one sentence the BFF built for that drive. */
+    fun summary(tripId: String): String = JSONObject(get("/api/trips/$tripId/summary")).getString("text")
+
     /** Project id to display name. An empty map is fine: the id is shown instead. */
     fun projectNames(): Map<String, String> = try {
         val arr = JSONObject(get("/api/projects")).getJSONArray("projects")

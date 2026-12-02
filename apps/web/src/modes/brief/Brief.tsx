@@ -4,6 +4,7 @@ import { BriefSchema, SeenSchema, type Brief as BriefData } from "@founderos/con
 import { Orb } from "../../components/Orb.js";
 import type { OrbState } from "../../components/orbState.js";
 import { briefOrbLabel, emptyText, spokenBrief } from "./briefText.js";
+import { ProofBadge } from "./ProofBadge.js";
 import "./brief.css";
 import { canSpeak, speak, stopSpeaking } from "../../voice/speak.js";
 
@@ -76,20 +77,25 @@ export function Brief() {
         {brief && !empty && (
           <>
             <p className="brief__since" data-testid="brief-since">Since {new Date(brief.since).toLocaleString("en-GB", { weekday: "short", hour: "numeric", minute: "2-digit", hour12: true })}</p>
+            {brief.drive && <p className="brief__since" data-testid="brief-drive">{brief.drive.text}</p>}
             <ul className="brief__list">
               {brief.projects.map((p) => (
                 <li key={p.projectId} className="brief__item" data-testid="brief-project" data-ci={p.ciState}>
                   <h2 className="brief__headline" data-testid="brief-headline">{p.headline ?? p.name}</h2>
                   {p.detail && <p className="brief__detail">{p.detail}</p>}
-                  <p className="brief__links">
+                  {p.release && <p className="brief__release" data-testid="brief-release">{p.release}</p>}
+                  <div className="brief__links">
                     {p.lines
                       .filter((l, i, all) => l.href && (l.kind !== "decision" || all.findIndex((x) => x.kind === "decision") === i))
                       .map((l, i) => (
-                        <a key={`${l.href}-${i}`} href={url(l.href ?? "")} data-testid={l.kind === "decision" ? "decide-link" : "pr-link"} {...(l.kind === "merged" ? { target: "_blank", rel: "noreferrer" } : {})}>
-                          {l.kind === "decision" ? "Open in Decide" : l.text.replace(/^Merged /, "")}
-                        </a>
+                        <span key={`${l.href}-${i}`} className="brief__link">
+                          <a href={url(l.href ?? "")} data-testid={l.kind === "decision" ? "decide-link" : "pr-link"} {...(l.kind === "merged" ? { target: "_blank", rel: "noreferrer" } : {})}>
+                            {l.kind === "decision" ? "Open in Decide" : l.text.replace(/^Merged /, "")}
+                          </a>
+                          {l.kind === "merged" && l.proof && <ProofBadge proof={l.proof} />}
+                        </span>
                       ))}
-                  </p>
+                  </div>
                 </li>
               ))}
             </ul>

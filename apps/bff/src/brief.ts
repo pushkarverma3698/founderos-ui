@@ -21,7 +21,7 @@ export function collectLines(projectId: string, runs: Run[], waiting: Decision[]
   const out: BriefLine[] = [];
   for (const r of runs.filter((x) => x.projectId === projectId && Date.parse(x.startedAt) >= from)) {
     const at = r.endedAt ?? r.startedAt;
-    for (const pr of r.prs) out.push({ kind: "merged", text: `Merged #${pr.number}: ${pr.title}`, at, href: pr.url });
+    for (const pr of r.prs) out.push({ kind: "merged", text: `Merged #${pr.number}: ${pr.title}`, at, href: pr.url, ...(pr.proof ? { proof: pr.proof } : {}) });
     out.push({ kind: "run", text: runResultText(r), at });
   }
   for (const d of waiting.filter((x) => x.projectId === projectId && Date.parse(x.askedAt) >= from)) {
@@ -37,6 +37,8 @@ export function describeProject(p: BriefProject): { headline: string; detail: st
   const decisions = count("decision");
   const parts: string[] = [];
   if (merged.length) parts.push(`${merged.length} merged`);
+  const unproven = merged.filter((l) => l.proof && l.proof.status !== "verified").length;
+  if (unproven) parts.push(`${unproven} not verified`);
   if (count("ci-red").length) parts.push("CI red");
   if (decisions.length) parts.push(`${plural(decisions.length, "decision")} for you`);
   const runs = count("run");

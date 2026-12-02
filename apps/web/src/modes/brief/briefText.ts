@@ -1,4 +1,4 @@
-import type { Brief } from "@founderos/contract";
+import type { Brief, Proof } from "@founderos/contract";
 import type { OrbState } from "../../components/orbState.js";
 
 /** "Nothing moved since 9:30 am", with the day when it is not today. */
@@ -19,4 +19,11 @@ export function spokenBrief(brief: Brief): string {
 export function briefOrbLabel(state: OrbState, canSpeak: boolean): string {
   if (!canSpeak) return "Read aloud isn't available here";
   return state === "speaking" ? "Speaking · tap to stop" : "Tap the orb to read aloud";
+}
+
+/** The badge on a merged line: "Verified", "2 not verified: first item", or "No proof". */
+export function proofBadge(proof: Proof): string {
+  if (proof.status === "verified") return "Verified";
+  if (proof.status === "none") return "No proof";
+  return `${proof.notVerified.length} not verified: ${proof.notVerified[0] ?? ""}`;
 }

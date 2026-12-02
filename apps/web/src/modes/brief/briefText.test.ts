@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Brief } from "@founderos/contract";
-import { briefOrbLabel, emptyText, spokenBrief } from "./briefText.js";
+import { briefOrbLabel, emptyText, proofBadge, spokenBrief } from "./briefText.js";
 
 const T = "2026-12-01T10:00:00.000Z";
 const brief = (projects: Brief["projects"]): Brief => ({ since: T, generatedAt: T, projects });
@@ -20,5 +20,14 @@ describe("brief text", () => {
     expect(briefOrbLabel("idle", true)).toBe("Tap the orb to read aloud");
     expect(briefOrbLabel("speaking", true)).toBe("Speaking · tap to stop");
     expect(briefOrbLabel("idle", false)).toBe("Read aloud isn't available here");
+  });
+});
+
+describe("proofBadge", () => {
+  const base = { verified: ["ran it"], notVerified: [], checksUrl: "u/checks" };
+  it("names the three states", () => {
+    expect(proofBadge({ ...base, status: "verified" })).toBe("Verified");
+    expect(proofBadge({ ...base, status: "none", verified: [] })).toBe("No proof");
+    expect(proofBadge({ ...base, status: "not-verified", notVerified: ["the car", "slow network"] })).toBe("2 not verified: the car");
   });
 });

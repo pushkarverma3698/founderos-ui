@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CiStateSchema } from "./project.js";
+import { ProofSchema } from "./proof.js";
 
 export const RunStateSchema = z.enum(["running", "ok", "failed", "skipped"]);
 export type RunState = z.infer<typeof RunStateSchema>;
@@ -8,6 +9,8 @@ export const PrRefSchema = z.object({
   number: z.number().int().positive(),
   title: z.string(),
   url: z.string(),
+  /** What the PR body says about how it was verified; set by the live adapter from the body it already fetched. */
+  proof: ProofSchema.optional(),
 });
 export type PrRef = z.infer<typeof PrRefSchema>;
 

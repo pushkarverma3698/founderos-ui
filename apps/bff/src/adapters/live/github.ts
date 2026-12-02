@@ -1,5 +1,6 @@
-import type { CiState, PrRef } from "@founderos/contract";
+import { parseProof, type CiState, type PrRef } from "@founderos/contract";
 import type { Exec, LogOnce } from "./exec.js";
+import type { ReleaseInput } from "./release.js";
 
 export type FailedRun = { id: number; name: string; url: string; branch: string; completedAt: string };
 export type OpenPr = PrRef & { openedAt: string };
@@ -11,6 +12,16 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 export function createGithub(exec: Exec, logOnce: LogOnce) {
   async function get(path: string): Promise<unknown> {
     return JSON.parse(await exec("gh", ["api", path]));
+  }
+  /** A 404 is an answer (no such branch or workflow): null. Anything else (rate limit, network) throws. */
+  async function getOr404(path: string): Promise<unknown> {
+    try {
+      return await get(path);
+    } catch (err) {
+      const text = `${String((err as { stderr?: unknown }).stderr ?? "")} ${String(err)}`;
+      if (/HTTP 404|Not Found/i.test(text)) return null;
+      throw err;
+    }
   }
   return {
     /** The PR's head sha now. Throws when the PR cannot be read, so no card is pinned to nothing. */
@@ -38,13 +49,25 @@ export function createGithub(exec: Exec, logOnce: LogOnce) {
         return "none";
       }
     },
-    /** Completed runs on one branch that ended red, newest first. Throws on an unreadable repo so the caller can retry next poll. */
-    async failedRuns(repo: string, branch: string): Promise<FailedRun[]> {
-      const body = await get(`repos/${repo}/actions/runs?branch=${encodeURIComponent(branch)}&status=completed&per_page=30`);
+    /**
+     * The raw release data for a repo whose base is beta: compare main...beta, open PRs to main, the last good deploy run, and CI of the promotion PR if there is one.
+     * 3 calls, 4 with a promotion PR; a repo with no beta branch (404) costs 1. Throws on any error that is not a 404, so the caller keeps its last answer.
+     */
+    async releaseInputs(repo: string): Promise<Omit<ReleaseInput, "nextRun">> {
+      const compare = await getOr404(`repos/${repo}/compare/main...beta?per_page=1`);
+      if (!isRecord(compare) || typeof compare.ahead_by !== "number") return { compare: null, prs: null, deployRun: null };
+      const [prs, deployRun] = await Promise.all([get(`repos/${repo}/pulls?base=main&state=open&per_page=10`), getOr404(`repos/${repo}/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1`)]);
+      const promo = (Array.isArray(prs) ? prs : []).find((p) => isRecord(p) && isRecord(p.head) && typeof p.head.sha === "string" && typeof p.head.ref === "string" && (p.head.ref === "beta" || p.head.ref.startsWith("chore/promote")));
+      const sha = isRecord(promo) && isRecord(promo.head) && typeof promo.head.sha === "string" ? promo.head.sha : undefined;
+      return { compare, prs, deployRun, ...(sha ? { promotionCi: await this.ciState(repo, sha) } : {}) };
+    },
+    /** Completed runs that ended red on any of `branches`, newest first. One call per repo whatever the branch count. Throws on an unreadable repo so the caller can retry next poll. */
+    async failedRuns(repo: string, branches: string[]): Promise<FailedRun[]> {
+      const body = await get(`repos/${repo}/actions/runs?status=completed&per_page=100`);
       const out: FailedRun[] = [];
       for (const r of isRecord(body) && Array.isArray(body.workflow_runs) ? body.workflow_runs : []) {
-        if (isRecord(r) && typeof r.id === "number" && typeof r.conclusion === "string" && FAILED.has(r.conclusion) && r.conclusion !== "cancelled" && typeof r.html_url === "string" && typeof r.updated_at === "string") {
-          out.push({ id: r.id, name: typeof r.name === "string" ? r.name : "CI", url: r.html_url, branch, completedAt: r.updated_at });
+        if (isRecord(r) && typeof r.head_branch === "string" && branches.includes(r.head_branch) && typeof r.id === "number" && typeof r.conclusion === "string" && FAILED.has(r.conclusion) && r.conclusion !== "cancelled" && typeof r.html_url === "string" && typeof r.updated_at === "string") {
+          out.push({ id: r.id, name: typeof r.name === "string" ? r.name : "CI", url: r.html_url, branch: r.head_branch, completedAt: r.updated_at });
         }
       }
       return out;
@@ -72,7 +95,7 @@ export function createGithub(exec: Exec, logOnce: LogOnce) {
         const out: MergedPr[] = [];
         for (const p of Array.isArray(body) ? body : []) {
           if (isRecord(p) && typeof p.number === "number" && typeof p.title === "string" && typeof p.html_url === "string" && typeof p.merged_at === "string") {
-            out.push({ number: p.number, title: p.title, url: p.html_url, mergedAt: p.merged_at });
+            out.push({ number: p.number, title: p.title, url: p.html_url, mergedAt: p.merged_at, proof: parseProof(typeof p.body === "string" ? p.body : "", p.html_url) });
           }
         }
         return out;

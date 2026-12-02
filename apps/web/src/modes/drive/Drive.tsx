@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import { chipText } from "../../components/orbState.js";
+import { createEnder } from "./endDrive.js";
 import { useDrive } from "./useDrive.js";
 import { useWakeLock } from "./wakeLock.js";
 import "./drive.css";
@@ -7,12 +9,14 @@ import "./drive.css";
 export function Drive() {
   const d = useDrive();
   const held = useWakeLock(true);
+  /** The window opens when the page does; End drive says what was decided since, once. */
+  const end = useRef(createEnder(new Date().toISOString(), () => window.location.assign("/")));
   const waiting = d.queue ? chipText(d.queue.length) : "Checking in";
   return (
     <main className="drive" data-testid="drive">
       <header className="drive__top">
         <span data-testid="drive-count">Drive · {waiting}</span>
-        <button type="button" data-testid="drive-end" onClick={() => window.location.assign("/")}>End drive</button>
+        <button type="button" data-testid="drive-end" onClick={() => { d.stop(); void end.current(); }}>End drive</button>
       </header>
       <section className="drive__talk" aria-live="polite">
         <p className="drive__line" data-testid="drive-line">{d.line || "Ready when you are."}</p>
