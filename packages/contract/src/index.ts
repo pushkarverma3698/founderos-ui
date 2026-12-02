@@ -3,6 +3,7 @@ import { z } from "zod";
 export const HealthSchema = z.object({ ok: z.literal(true), push: z.enum(["on", "off"]).optional() });
 export type Health = z.infer<typeof HealthSchema>;
 
+export * from "./proof.js";
 export * from "./brief.js";
 export * from "./decision.js";
 export * from "./event.js";
@@ -18,3 +19,4 @@ export * from "./ask.js";
 export * from "./push.js";
 export * from "./trip.js";
 export * from "./needs.js";
+export * from "./journal.js";

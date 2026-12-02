@@ -135,7 +135,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
       const to = Date.parse(run.endedAt ?? new Date(now()).toISOString()) + 5 * 60_000;
       const prs = (await github.mergedPrs(p.repo))
         .filter((pr) => Date.parse(pr.mergedAt) >= Date.parse(run.startedAt) && Date.parse(pr.mergedAt) <= to)
-        .map(({ number, title, url }) => ({ number, title, url }));
+        .map(({ number, title, url, proof }) => ({ number, title, url, ...(proof ? { proof } : {}) }));
       runs.push({ id: `${p.project}@${run.startedAt}`, projectId: p.project, ...run, prs, ci: await ci(p.repo, p.base) });
     }
     return runs.sort((a, b) => b.startedAt.localeCompare(a.startedAt));

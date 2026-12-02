@@ -1,5 +1,6 @@
 import { channelAllowed, checkCard, ConfirmRequestSchema, type ConfirmResult, type TapCard } from "@founderos/contract";
 import { InvalidInputError, NotImplementedError } from "../adapters/types.js";
+import { record } from "../journal.js";
 import type { Deps } from "../routes/deps.js";
 import { refuse, type Fail } from "./types.js";
 
@@ -32,7 +33,11 @@ export async function confirmCard(deps: Deps, body: unknown, user: string, now: 
   const early = checkCard(held.card, { at: new Date(now()), headSha: pins.headSha, amount });
   if (!early.valid) return refuse(early.reason === "expired" ? 410 : 409, REASON[early.reason] ?? early.reason);
   try {
-    if (id === "merge-pr") return await mergePr(deps, held.card, now);
+    if (id === "merge-pr") {
+      const merged = await mergePr(deps, held.card, now);
+      if (merged.ok) record(deps.journal, user, id, req.data.channel, args, now());
+      return merged;
+    }
     if (id === "spend") {
       const a = args as { what: string; amount: number };
       if (!deps.adapter.recordSpend) return handoff(id, "Approve it in FounderOS: this app never moves money.", HITL_LINK);

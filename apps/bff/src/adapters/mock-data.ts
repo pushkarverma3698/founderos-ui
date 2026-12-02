@@ -1,4 +1,4 @@
-import type { CiState, Project, Release, Run, RunState } from "@founderos/contract";
+import type { CiState, Project, Proof, Release, Run, RunState } from "@founderos/contract";
 
 const MIN = 60_000;
 
@@ -18,18 +18,18 @@ type RunRow = {
   startedMinAgo: number;
   durationMin: number | null;
   state: RunState;
-  prs: ReadonlyArray<readonly [number, string]>;
+  prs: ReadonlyArray<readonly [number, string] | readonly [number, string, "ok" | "gap" | "none"]>;
   ci: CiState;
 };
 
 const RUN_ROWS: ReadonlyArray<RunRow> = [
-  { project: "lantern", routine: "nightly-build", startedMinAgo: 40, durationMin: 22, state: "ok", prs: [[41, "Add offline reading list"], [42, "Fix empty-state flicker"]], ci: "green" },
-  { project: "lantern", routine: "nightly-build", startedMinAgo: 1500, durationMin: 18, state: "ok", prs: [[39, "Tag filter on the list view"]], ci: "green" },
-  { project: "harbor", routine: "nightly-build", startedMinAgo: 95, durationMin: 31, state: "failed", prs: [[17, "Retry failed invoice exports"]], ci: "red" },
+  { project: "lantern", routine: "nightly-build", startedMinAgo: 40, durationMin: 22, state: "ok", prs: [[41, "Add offline reading list", "ok"], [42, "Fix empty-state flicker", "gap"]], ci: "green" },
+  { project: "lantern", routine: "nightly-build", startedMinAgo: 1500, durationMin: 18, state: "ok", prs: [[39, "Tag filter on the list view", "ok"]], ci: "green" },
+  { project: "harbor", routine: "nightly-build", startedMinAgo: 95, durationMin: 31, state: "failed", prs: [[17, "Retry failed invoice exports", "none"]], ci: "red" },
   { project: "harbor", routine: "nightly-build", startedMinAgo: 1600, durationMin: 25, state: "ok", prs: [[16, "Round tax lines per item"]], ci: "green" },
   { project: "quill", routine: "nightly-build", startedMinAgo: 130, durationMin: 12, state: "ok", prs: [[88, "Keyboard shortcuts for headings"]], ci: "green" },
   { project: "quill", routine: "docs-sweep", startedMinAgo: 2900, durationMin: 9, state: "ok", prs: [], ci: "green" },
-  { project: "tidewater", routine: "nightly-build", startedMinAgo: 210, durationMin: 27, state: "ok", prs: [[203, "Alert grouping by service"], [204, "Quieter on-call digest"]], ci: "green" },
+  { project: "tidewater", routine: "nightly-build", startedMinAgo: 210, durationMin: 27, state: "ok", prs: [[203, "Alert grouping by service", "gap"], [204, "Quieter on-call digest"]], ci: "green" },
   { project: "tidewater", routine: "nightly-build", startedMinAgo: 1700, durationMin: 4, state: "skipped", prs: [], ci: "green" },
   { project: "marrow", routine: "nightly-build", startedMinAgo: 260, durationMin: 35, state: "failed", prs: [], ci: "red" },
   { project: "marrow", routine: "reindex-check", startedMinAgo: 1400, durationMin: 14, state: "ok", prs: [[61, "Skip unchanged shards on reindex"]], ci: "green" },
@@ -63,6 +63,14 @@ export function buildProjects(now: number = Date.now()): Project[] {
   }));
 }
 
+/** Invented proof for the mock Brief: one PR per badge. */
+function mockProof(kind: "ok" | "gap" | "none", url: string): Proof {
+  const checksUrl = `${url}/checks`;
+  if (kind === "none") return { status: "none", verified: [], notVerified: [], checksUrl };
+  const verified = ["pnpm test: all passed", "pnpm e2e: screenshots checked"];
+  return kind === "ok" ? { status: "verified", verified, notVerified: [], checksUrl } : { status: "not-verified", verified, notVerified: ["Real Android Auto head unit: not tried", "Slow network: not tried"], checksUrl };
+}
+
 export function buildRuns(now: number): Run[] {
   return RUN_ROWS.map((r, i) => {
     const started = now - r.startedMinAgo * MIN;
@@ -73,11 +81,10 @@ export function buildRuns(now: number): Run[] {
       startedAt: new Date(started).toISOString(),
       ...(r.durationMin === null ? {} : { endedAt: new Date(started + r.durationMin * MIN).toISOString() }),
       state: r.state,
-      prs: r.prs.map(([number, title]) => ({
-        number,
-        title,
-        url: `https://example.invalid/${r.project}/pull/${number}`,
-      })),
+      prs: r.prs.map(([number, title, kind]) => {
+        const url = `https://example.invalid/${r.project}/pull/${number}`;
+        return { number, title, url, proof: mockProof(kind ?? "ok", url) };
+      }),
       ci: r.ci,
     };
   });
