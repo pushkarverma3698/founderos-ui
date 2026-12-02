@@ -1,5 +1,7 @@
 import { serve } from "@hono/node-server";
 import { join } from "node:path";
+import { realExec } from "./adapters/live/exec.js";
+import { createClaudeAsk, realLaunch } from "./ask/claude.js";
 import { createAdapter } from "./adapters/index.js";
 import { createApp } from "./app.js";
 import { parseLogins } from "./auth.js";
@@ -34,6 +36,7 @@ const router = createPushRouter({ sender, subs, // The mock adapter (dev, e2e) n
 // Only the live adapter feeds the router: starting a mock subscription would also start the mock event clock.
 if (process.env.ADAPTER === "live") router.start(adapter);
 const app = createApp(adapter, undefined, {
+  ask: process.env.ADAPTER === "live" ? createClaudeAsk({ exec: realExec, launch: realLaunch, notify: claudeNotify }) : undefined,
   push: { publicKey: sender ? vapid?.publicKey : undefined, subs, router },
   // AUTH=tailscale enforces the Tailscale-User-Login header; an empty ALLOWED_LOGINS denies everyone.
   allowedLogins: process.env.AUTH === "tailscale" ? parseLogins(process.env.ALLOWED_LOGINS) : undefined,
