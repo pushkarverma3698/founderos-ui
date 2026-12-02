@@ -3,7 +3,8 @@ import { Orb } from "../../components/Orb.js";
 import { voiceLabel } from "../../components/orbState.js";
 import { parseIntent } from "@founderos/contract";
 import { useVoice } from "../../voice/useVoice.js";
-import { detailLines, swipeChoice } from "./describe.js";
+import { detailLines, linkHref, swipeChoice } from "./describe.js";
+import { DetailLine } from "./DetailLine.js";
 import { decideVoice } from "./voiceIntent.js";
 import type { Choice, UndoState, useDecisions } from "./useDecisions.js";
 import "./decide.css";
@@ -85,7 +86,7 @@ export function Decide({ state }: { state: State }) {
           <>
             <h1 className="home__headline" data-testid="question" key={card.id}>{card.question}</h1>
             {detailLines(card, now).map((l, i) => (
-              <p className="home__detail" data-testid={i === 0 ? "card-meta" : i === 1 ? "card-default" : "card-why"} key={i}>{l}</p>
+              <p className="home__detail" data-testid={i === 0 ? "card-meta" : i === 1 ? "card-default" : "card-why"} key={i}><DetailLine line={l} href={linkHref(card)} /></p>
             ))}
           </>
         ) : (

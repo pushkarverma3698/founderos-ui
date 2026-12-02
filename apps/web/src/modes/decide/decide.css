@@ -43,3 +43,5 @@
 
 .decide__orb .orb { --s: clamp(130px, 20dvh, 190px); }
 .decide__queued { color: var(--c-accent); font-weight: 600; text-align: center; }
+
+.home__detail a { color: var(--c-accent); text-underline-offset: 3px; overflow-wrap: anywhere; }
