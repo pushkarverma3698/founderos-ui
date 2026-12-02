@@ -12,6 +12,8 @@ object Settings {
     private const val KEY_CAR_NAME = "car_name"
     private const val KEY_OPEN_DRIVE = "open_drive"
     private const val KEY_PENDING = "pending_drives"
+    private const val KEY_BRIEF_ON = "brief_on_connect"
+    private const val KEY_LAST_BRIEF = "last_brief_at"
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -45,4 +47,14 @@ object Settings {
     fun pending(c: Context): List<Drive> = (prefs(c).getStringSet(KEY_PENDING, emptySet()) ?: emptySet()).mapNotNull { Drive.decode(it) }
 
     fun setPending(c: Context, drives: List<Drive>) = prefs(c).edit().putStringSet(KEY_PENDING, drives.takeLast(50).map { it.encode() }.toSet()).apply()
+
+    /** Read the Brief aloud when the car connects. On by default. */
+    fun briefEnabled(c: Context): Boolean = prefs(c).getBoolean(KEY_BRIEF_ON, true)
+
+    fun setBriefEnabled(c: Context, on: Boolean) = prefs(c).edit().putBoolean(KEY_BRIEF_ON, on).apply()
+
+    /** When the last drive Brief started; kept here so the 2 h rule survives the process dying. */
+    fun lastBrief(c: Context): Long? = if (prefs(c).contains(KEY_LAST_BRIEF)) prefs(c).getLong(KEY_LAST_BRIEF, 0) else null
+
+    fun setLastBrief(c: Context, at: Long) = prefs(c).edit().putLong(KEY_LAST_BRIEF, at).apply()
 }

@@ -12,8 +12,9 @@ class ReplyReceiver : BroadcastReceiver() {
         val projectId = intent.getStringExtra(DecisionNotifier.EXTRA_PROJECT) ?: return
         val decisionId = intent.getStringExtra(DecisionNotifier.EXTRA_DECISION) ?: return
         val said = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(DecisionNotifier.KEY_REPLY)?.toString().orEmpty()
-        val pending = goAsync()
         val app = context.applicationContext
+        if (DriveBrief.isStop(said) && DriveBriefSpeaker.isSpeaking()) return DriveBriefSpeaker.stop(app)
+        val pending = goAsync()
         thread(name = "reply") {
             try {
                 val bff = Bff(Settings.bffUrl(app))

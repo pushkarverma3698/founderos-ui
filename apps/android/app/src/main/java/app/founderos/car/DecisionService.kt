@@ -23,6 +23,7 @@ class DecisionService : Service() {
         DecisionNotifier.ensureChannel(this)
         val n = NotificationCompat.Builder(this, SERVICE_CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle(getString(R.string.service_running)).setOngoing(true).build()
         ServiceCompat.startForeground(this, 1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        if (intent?.action == DriveBriefSpeaker.ACTION_BRIEF) DriveBriefSpeaker.start(applicationContext)
         if (!running) {
             running = true
             Thread({ loop() }, "decision-poll").start()
@@ -56,16 +57,23 @@ class DecisionService : Service() {
         fun nameFor(projectId: String): String = names[projectId] ?: projectId
         fun lastDecision(id: String): Decision? = decisions[id]
 
-        fun start(c: Context) = ContextCompat.startForegroundService(c, Intent(c, DecisionService::class.java))
+        fun start(c: Context, action: String? = null) = ContextCompat.startForegroundService(c, Intent(c, DecisionService::class.java).setAction(action))
+
+        fun loadNames(bff: Bff) = names.putAll(bff.projectNames())
+
+        /** Registers a decision and posts its car notification, so a spoken one can be answered there (channel car). */
+        fun present(c: Context, d: Decision) {
+            decisions[d.id] = d
+            DecisionNotifier.post(c, d.projectId, nameFor(d.projectId), d.id, DecisionNotifier.Line(DecisionNotifier.spoken(d), System.currentTimeMillis()), d.gated)
+            Settings.markSeen(c, d.id)
+        }
 
         /** Posts a notification for each waiting decision not shown before. Returns how many were posted. */
         fun pollOnce(c: Context, bff: Bff): Int {
-            names.putAll(bff.projectNames())
+            loadNames(bff)
             var posted = 0
             for (d in bff.decisions().filter { it.status == "waiting" && it.id !in Settings.seen(c) }) {
-                decisions[d.id] = d
-                DecisionNotifier.post(c, d.projectId, nameFor(d.projectId), d.id, DecisionNotifier.Line(DecisionNotifier.spoken(d), System.currentTimeMillis()), d.gated)
-                Settings.markSeen(c, d.id)
+                present(c, d)
                 posted++
             }
             return posted

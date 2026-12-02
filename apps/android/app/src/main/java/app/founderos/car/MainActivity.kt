@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 
@@ -56,9 +57,15 @@ class MainActivity : Activity() {
         }
         carButton = Button(this).apply { setOnClickListener { pickCar() } }
         refreshCarButton()
+        val briefBox = CheckBox(this).apply {
+            text = getString(R.string.brief_on_connect)
+            isChecked = Settings.briefEnabled(this@MainActivity)
+            setOnCheckedChangeListener { _, on -> Settings.setBriefEnabled(this@MainActivity, on) }
+        }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(carButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(briefBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(web, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         })
         web.loadUrl(Settings.bffUrl(this))

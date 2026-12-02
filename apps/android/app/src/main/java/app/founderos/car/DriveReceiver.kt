@@ -24,6 +24,7 @@ class DriveReceiver : BroadcastReceiver() {
         if (!DriveEvents.isCar(Settings.carAddress(app), address)) return
         val step = DriveEvents.reduce(Settings.openDrive(app), Settings.carAddress(app), address, connected, System.currentTimeMillis(), lastLocation(app)) { UUID.randomUUID().toString() }
         Settings.setOpenDrive(app, step.open)
+        DriveBriefSpeaker.onCarEvent(app, connected)
         val drive = step.post ?: return
         Settings.setPending(app, Settings.pending(app).filter { it.id != drive.id } + drive)
         if (!Settings.isConfigured(app)) return
