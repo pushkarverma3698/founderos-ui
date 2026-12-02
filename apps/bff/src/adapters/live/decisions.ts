@@ -39,5 +39,3 @@ export function toDecision(project: string, row: TrackerRow, now: number): Decis
     status: "waiting",
   };
 }
-/** "none: ..." and empty mean the card has no default to take. */
-export const hasDefault = (d: Decision): boolean => d.default !== "" && !/^none\b/i.test(d.default);
