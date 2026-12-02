@@ -88,3 +88,58 @@
     font-size: 26px;
   }
 }
+
+.brief__link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  flex-basis: 100%;
+}
+
+.proof__badge {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--c-text-muted);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c-text-muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proof[data-status="verified"] .proof__badge {
+  color: var(--c-accent);
+  border-color: var(--c-accent);
+}
+
+.proof[data-status="not-verified"] .proof__badge {
+  color: var(--c-warm);
+  border-color: var(--c-warm);
+}
+
+.proof__panel {
+  display: block;
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--c-text-muted);
+}
+
+.proof__panel ul {
+  margin: 2px 0 8px;
+  padding-left: 18px;
+}
+
+.proof__panel a {
+  min-height: 44px;
+}
+
+.proof {
+  flex-basis: 100%;
+  min-width: 0;
+}

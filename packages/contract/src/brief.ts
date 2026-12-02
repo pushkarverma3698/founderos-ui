@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CiStateSchema } from "./project.js";
+import { ProofSchema } from "./proof.js";
 
 export const BriefLineSchema = z.object({
   kind: z.enum(["merged", "ci-red", "run", "decision"]),
@@ -7,6 +8,8 @@ export const BriefLineSchema = z.object({
   at: z.string().datetime(),
   /** Where the line links to: a PR url, or `/decide` for a decision. */
   href: z.string().optional(),
+  /** Merged lines only: the PR's verified / not-verified sections. */
+  proof: ProofSchema.optional(),
 });
 export type BriefLine = z.infer<typeof BriefLineSchema>;
 
