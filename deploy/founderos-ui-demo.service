@@ -1,0 +1,26 @@
+[Unit]
+Description=founderos-ui public demo BFF (mock data only, Funnel /demo)
+After=network-online.target
+
+[Service]
+User=claude-agent
+Group=claude-agent
+WorkingDirectory=/opt/founderos-ui
+Environment=NODE_ENV=production
+# The server refuses to start with any other adapter. Do not change this line.
+Environment=ADAPTER=mock
+Environment=HOST=127.0.0.1
+Environment=PORT=8791
+Environment=WEB_DIST=/opt/founderos-ui/web-demo
+# No EnvironmentFile and no DATA_DIR: nothing from the private app reaches this process, and it writes no files.
+ExecStart=/usr/bin/node /opt/founderos-ui/demo.mjs
+Restart=on-failure
+RestartSec=3
+MemoryMax=128M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

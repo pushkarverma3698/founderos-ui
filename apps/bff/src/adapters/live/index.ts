@@ -1,11 +1,19 @@
+import { readFile } from "node:fs/promises";
+import { collectLines } from "../../brief.js";
 import { IdeaTypeSchema, type Brief, type BriefLine, type Decision, type Event, type IdeaCreated, type IdeaDraft, type IdeaPreview, type Project, type RoutineStart, type Run } from "@founderos/contract";
 import { draftIdea, notesFor } from "../../ideas/classify.js";
 import { InvalidInputError, type Adapter, type DecisionAction } from "../types.js";
-import { hasDefault, parseDecisionId, toDecision } from "./decisions.js";
+import { hasDefault } from "../../decision-default.js";
+import { parseDecisionId, toDecision } from "./decisions.js";
 import { createLogOnce, realExec, type Exec, type LogOnce } from "./exec.js";
+import { createAutomerge } from "./automerge.js";
+import { createLogins } from "./logins.js";
 import { createGithub } from "./github.js";
 import { createRoutines, UNIT_NAME_RE, type ReadText } from "./routines.js";
 import { createTracker } from "./tracker.js";
+
+const SEEN_RUNS_CAP = 500;
+const ACK_MS = 24 * 60 * 60_000;
 
 export type LiveOptions = { exec?: Exec; readText?: ReadText; now?: () => number; pollMs?: number; logOnce?: LogOnce };
 
@@ -17,6 +25,9 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
   const tracker = createTracker(exec);
   const github = createGithub(exec, logOnce);
   const routines = createRoutines(exec, logOnce, opts.readText);
+  const automerge = createAutomerge(exec, logOnce);
+  const logins = createLogins(opts.readText ?? ((p) => readFile(p, "utf8")), logOnce);
+  const acked = new Map<string, number>(); // BFF state only: stuck-PR and login items taken as "I'll do it", hidden until they lapse
   const applied = new Map<string, Decision>(); // BFF state only: decisions written this run, shown as done
   const ciCache = new Map<string, { at: number; state: Project["ciState"] }>();
 
@@ -29,7 +40,9 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
         if (want.has(row.task ?? "") && row.status === "Blocked") out.push(toDecision(project, row, now()));
       }
     }
-    return out.sort((a, b) => a.askedAt.localeCompare(b.askedAt));
+    const t = now();
+    const extra = [...(await automerge.stuck(t)), ...(await logins.expiring(t))].filter((d) => (acked.get(d.id) ?? 0) <= t);
+    return [...out, ...extra].sort((a, b) => a.askedAt.localeCompare(b.askedAt));
   }
 
   const listDecisions = async (): Promise<Decision[]> => {
@@ -89,18 +102,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     const [projects, decisions, runs] = await Promise.all([listProjects(), waiting(), listRuns()]);
     const from = since.getTime();
     const generatedAt = new Date(now()).toISOString();
-    const lines = (id: string): BriefLine[] => {
-      const out: BriefLine[] = [];
-      for (const r of runs.filter((x) => x.projectId === id && Date.parse(x.startedAt) >= from)) {
-        for (const pr of r.prs) out.push({ kind: "merged", text: `Merged #${pr.number}: ${pr.title}`, at: r.endedAt ?? r.startedAt });
-        if (r.state === "failed") out.push({ kind: "run", text: `${r.routine} failed`, at: r.endedAt ?? r.startedAt });
-        if (r.state === "running") out.push({ kind: "run", text: `${r.routine} is running`, at: r.startedAt });
-      }
-      for (const d of decisions.filter((x) => x.projectId === id && Date.parse(x.askedAt) >= from)) {
-        out.push({ kind: "decision", text: `Needs you: ${d.title}`, at: d.askedAt });
-      }
-      return out.sort((a, b) => b.at.localeCompare(a.at));
-    };
+    const lines = (id: string): BriefLine[] => collectLines(id, runs, decisions, from);
     return {
       since: since.toISOString(),
       generatedAt,
@@ -116,9 +118,39 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
 
   const listeners = new Set<(event: Event) => void>();
   const seen = new Set<string>();
+  const seenRuns = new Map<string, number>(); // run key -> when first seen; capped so it cannot grow forever
+  let startedAt = 0;
   let primed = false;
   let timer: ReturnType<typeof setInterval> | undefined;
+  /** One ci.red per run that ended red on a project's base branch (and main) after this poll started. Runs that finished before it are history, not news. */
+  async function pollCi(): Promise<void> {
+    try {
+      for (const p of await tracker.projects()) {
+        for (const branch of new Set([p.base, "main"])) {
+          const key = (id: number) => `${p.repo}#${id}`;
+          let runs;
+          try {
+            runs = await github.failedRuns(p.repo, branch);
+          } catch (err) {
+            // allow-failopen: one unreadable repo must not stop the others; the next poll retries
+            logOnce(`runs:${p.repo}:${branch}`, `gh runs ${p.repo} ${branch}: ${String(err)}`);
+            continue;
+          }
+          for (const r of runs) {
+            if (seenRuns.has(key(r.id)) || Date.parse(r.completedAt) < startedAt) continue;
+            seenRuns.set(key(r.id), now());
+            for (const l of listeners) l({ type: "ci.red", at: r.completedAt, projectId: p.project, runId: r.id, run: { title: `${r.name} on ${r.branch}`, url: r.url } });
+          }
+        }
+      }
+      while (seenRuns.size > SEEN_RUNS_CAP) seenRuns.delete(seenRuns.keys().next().value as string);
+    } catch (err) {
+      // allow-failopen: the next poll retries
+      logOnce("poll-ci", `ci poll: ${String(err)}`);
+    }
+  }
   async function tick(): Promise<void> {
+    await pollCi();
     try {
       for (const d of await waiting()) {
         if (primed && !seen.has(d.id)) for (const l of listeners) l({ type: "decision.new", at: d.askedAt, decision: d });
@@ -142,6 +174,12 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     async applyDecision(id: string, action: DecisionAction): Promise<void> {
       const ref = parseDecisionId(id);
       const d = (await waiting()).find((x) => x.id === id);
+      if (d && d.kind && d.kind !== "tracker") {
+        // Nothing to write: the PR or the login is fixed by hand. Taking the default or answering says "I'll do it" and hides the item for a day; it returns if still true.
+        acked.set(id, now() + ACK_MS);
+        applied.set(id, { ...d, status: "done" });
+        return;
+      }
       if (!ref || !d) throw new Error(`no waiting tracker row for ${id}`);
       if (action.kind === "default") {
         if (!hasDefault(d)) throw new Error(`${id} has no default to take`);
@@ -150,6 +188,11 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
         await tracker.unblock(ref.project, ref.task, { note: action.text });
       }
       applied.set(id, { ...d, status: "done" });
+    },
+    async parkTask(projectId: string, taskId: string): Promise<void> {
+      await knownProject(projectId);
+      if (!/^T-\d+$/.test(taskId)) throw new InvalidInputError(`bad task id ${JSON.stringify(taskId)}`);
+      await tracker.park(projectId, taskId);
     },
     async previewIdea(text: string): Promise<IdeaPreview> {
       const names = (await tracker.projects()).map((p) => p.project);
@@ -175,6 +218,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     subscribe(listener: (event: Event) => void) {
       listeners.add(listener);
       if (!timer) {
+        startedAt = now();
         void tick();
         timer = setInterval(() => void tick(), opts.pollMs ?? 30_000);
       }
@@ -184,6 +228,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
           clearInterval(timer);
           timer = undefined;
           seen.clear();
+          seenRuns.clear();
           primed = false;
         }
       };

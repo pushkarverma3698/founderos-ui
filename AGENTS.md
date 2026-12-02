@@ -3,11 +3,11 @@
 Generic rules (roles, evidence, git, writing style) live in `~/.agents/AGENTS.md`. This file is what is true of this repo. The product spec is `docs/plan.md`: read it before the first edit.
 
 ## What it is
-This repo holds the founder's one app for every project routine. It has four modes: Brief, Decide, Watch and Ask. It runs on the phone first, then in the car. Backlog: `tracker next --project founderos-ui` (`pushkarverma3698/founderos-tracker/ui.csv`), task contract: the `founderos-ui-task` skill.
+This repo holds the founder's one app for every project routine. It has four modes: Brief, Decide, Watch and Ask. It runs on the phone first, then in the car. It owns every client (Drive, phone app, Android Auto, CarPlay); `founderos-app` owns the server (queue, voice policy, OAuth). Backlog: `tracker next --project founderos-ui` (`pushkarverma3698/founderos-tracker/ui.csv`), task contract: the `founderos-ui-task` skill.
 
 ## Layout
 ```
-apps/web/          Vite + React + TS PWA (three, @react-three/fiber, drei)
+apps/web/          Vite + React + TS PWA (Voice look, CSS 3D orb)
 apps/bff/          Node 22 + TS + Hono: tokens, adapters, HTTP + SSE
 packages/contract/ zod schemas + types; the only thing web imports from outside itself
 ```
