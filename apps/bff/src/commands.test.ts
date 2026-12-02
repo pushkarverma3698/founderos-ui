@@ -104,6 +104,21 @@ describe("tier 2-3", () => {
     expect(head).not.toHaveBeenCalled();
   });
 
+  it("voice and car cannot act on a gated decision (money, send, secret): buttons only, nothing changes", async () => {
+    const app = setup();
+    const { decisions } = (await ok(await post(app, { id: "waiting" }))) as { decisions: { id: string; reason: string }[] };
+    const gated = decisions.find((d) => d.reason !== "other");
+    expect(gated).toBeDefined();
+    for (const channel of ["voice", "car"] as Channel[])
+      for (const [id, extra] of [["take-default", {}], ["later", {}], ["answer", { text: "yes" }]] as const) {
+        const res = await post(app, { id, args: { decisionId: gated?.id, ...extra }, channel });
+        expect(res.status).toBe(403);
+        expect(await res.json()).toMatchObject({ error: expect.stringMatching(/buttons only/) });
+      }
+    const after = (await ok(await post(app, { id: "waiting" }))) as { decisions: { id: string }[] };
+    expect(after.decisions.map((d) => d.id)).toContain(gated?.id);
+  });
+
   it("every channel is known and voice or car appear on no tier 2-3 command", () => {
     for (const id of tapIds) for (const ch of ["voice", "car"]) expect(COMMANDS[id].channels).not.toContain(ch);
     expect(ChannelSchema.options).toEqual(expect.arrayContaining(["voice", "car", "button", "telegram"]));
@@ -128,8 +143,8 @@ describe("free text", () => {
 
   it("maps to a held decision action when it names the decision", async () => {
     const app = setup();
-    const { decisions } = (await ok(await post(app, { id: "waiting" }))) as { decisions: { id: string; default: string }[] };
-    const d = decisions.find((x) => x.default && !/^none/i.test(x.default));
+    const { decisions } = (await ok(await post(app, { id: "waiting" }))) as { decisions: { id: string; default: string; reason: string }[] };
+    const d = decisions.find((x) => x.reason === "other" && x.default && !/^none/i.test(x.default));
     expect(await ok(await post(app, { text: "take the default", args: { decisionId: d?.id }, channel: "voice" }))).toMatchObject({ action: "default" });
   });
 

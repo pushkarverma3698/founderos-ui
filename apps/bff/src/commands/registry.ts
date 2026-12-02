@@ -3,6 +3,7 @@ import {
   CommandRequestSchema,
   COMMANDS,
   parseCommandText,
+  type Channel,
   type CommandId,
   type CommandResult,
 } from "@founderos/contract";
@@ -31,7 +32,17 @@ export const HANDLERS: Record<Exclude<CommandId, "approve-send" | "merge-pr" | "
   "rerun-ci": raw(rerunCi),
 };
 
-export type RunOut = { ok: true; result: CommandResult; status: 200 | 201 } | Fail;
+const DECISION_COMMANDS: ReadonlySet<CommandId> = new Set(["take-default", "later", "answer"]);
+const NO_TAP: ReadonlySet<Channel> = new Set(["voice", "car"]);
+
+/** A decision whose reason is not "other" (money, send, secret, ...) is a tier-2+ act: voice and car never touch it, as in Decide. */
+async function gatedForChannel(deps: Deps, id: CommandId, args: Record<string, unknown>, channel: Channel): Promise<boolean> {
+  if (!DECISION_COMMANDS.has(id) || !NO_TAP.has(channel)) return false;
+  const row = (await deps.decisions.list()).find((d) => d.id === args.decisionId);
+  return row !== undefined && row.reason !== "other";
+}
+
+export type RunOut ={ ok: true; result: CommandResult; status: 200 | 201 } | Fail;
 
 /** The one door. Parses the request, checks the channel, then runs the handler or builds a card. */
 export async function runCommand(deps: Deps, body: unknown, now: () => number = Date.now): Promise<RunOut> {
@@ -50,6 +61,8 @@ export async function runCommand(deps: Deps, body: unknown, now: () => number = 
   if (!channelAllowed(id, req.data.channel)) return refuse(403, `${id} is tier ${def.tier}: buttons only, not ${req.data.channel}`);
   const parsedArgs = def.args.safeParse(args);
   if (!parsedArgs.success) return refuse(400, `${id}: ${parsedArgs.error.issues.map((i) => `${i.path.join(".") || "args"} ${i.message}`).join("; ")}`);
+  if (await gatedForChannel(deps, id, parsedArgs.data as Record<string, unknown>, req.data.channel))
+    return refuse(403, `${id} on a money, send or secret decision: buttons only, not ${req.data.channel}`);
   if (def.tier >= 2) {
     const card = await makeCard(deps, id, parsedArgs.data as Record<string, unknown>, now());
     return "card" in card ? { ok: true, status: 200, result: { status: "needs_tap", id, tier: def.tier, card: card.card } } : card;
