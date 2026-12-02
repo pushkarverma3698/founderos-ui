@@ -3,7 +3,7 @@ package app.founderos.car
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The same phrases as apps/web/src/voice/intents.test.ts. */
+/** The same phrases as packages/contract/src/intents.test.ts. */
 class IntentsTest {
     private fun all(expected: Intent, vararg said: String) = said.forEach { assertEquals(it, expected, Intents.parse(it)) }
 

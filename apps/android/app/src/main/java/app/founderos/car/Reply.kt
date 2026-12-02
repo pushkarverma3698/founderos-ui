@@ -36,6 +36,7 @@ object Reply {
     fun confirmation(action: Action, outcome: Outcome?): String = when {
         action == Action.Repeat -> "Reading it again."
         outcome == null -> "Nothing sent."
+        !outcome.ok && outcome.status == 403 -> "That one needs your thumb. Use the buttons."
         !outcome.ok && outcome.status == 409 -> "Already handled: ${outcome.error}."
         !outcome.ok -> "Not sent: ${outcome.error}. Reply again."
         action == Action.Default -> "Took the default. Say undo within 10 seconds."

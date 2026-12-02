@@ -5,7 +5,10 @@ import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Decision(val id: String, val projectId: String, val title: String, val question: String, val default: String, val status: String)
+data class Decision(val id: String, val projectId: String, val title: String, val question: String, val default: String, val status: String, val reason: String = "other") {
+    /** Money, send, secret and the like: the car may read it but never act on it. */
+    val gated: Boolean get() = reason != "other"
+}
 
 /** Result of one write. `error` is the BFF's own message (for example "decision is pending") or a network failure. */
 data class Outcome(val ok: Boolean, val status: Int, val error: String? = null)
@@ -16,7 +19,7 @@ class Bff(private val baseUrl: String) {
         val arr: JSONArray = JSONObject(get("/api/decisions")).getJSONArray("decisions")
         return (0 until arr.length()).map { i ->
             val d = arr.getJSONObject(i)
-            Decision(d.getString("id"), d.getString("projectId"), d.getString("title"), d.getString("question"), d.getString("default"), d.getString("status"))
+            Decision(d.getString("id"), d.getString("projectId"), d.getString("title"), d.getString("question"), d.getString("default"), d.getString("status"), d.optString("reason", "other"))
         }
     }
 
@@ -30,13 +33,19 @@ class Bff(private val baseUrl: String) {
         emptyMap()
     }
 
-    /** A spoken reply goes to POST /api/decisions/:id/answer. */
-    fun answer(id: String, text: String): Outcome = post("/api/decisions/$id/answer", JSONObject().put("text", text).toString())
+    /** A spoken reply goes through POST /api/commands on the car channel: the BFF answers 403 for a gated decision. */
+    fun answer(id: String, text: String): Outcome = command("answer", id, text)
 
-    /** "Take the default" goes to POST /api/decisions/:id/default. */
-    fun takeDefault(id: String): Outcome = post("/api/decisions/$id/default", null)
+    /** "Take the default" is the take-default command. */
+    fun takeDefault(id: String): Outcome = command("take-default", id, null)
 
-    fun later(id: String): Outcome = post("/api/decisions/$id/later", null)
+    fun later(id: String): Outcome = command("later", id, null)
+
+    private fun command(commandId: String, decisionId: String, text: String?): Outcome {
+        val args = JSONObject().put("decisionId", decisionId)
+        if (text != null) args.put("text", text)
+        return post("/api/commands", JSONObject().put("id", commandId).put("args", args).put("channel", "car").toString())
+    }
 
     fun undo(id: String): Outcome = post("/api/decisions/$id/undo", null)
 

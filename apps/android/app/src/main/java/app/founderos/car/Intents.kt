@@ -1,6 +1,6 @@
 package app.founderos.car
 
-/** What he meant by a spoken phrase. Port of apps/web/src/voice/intents.ts: keep the two in step (same phrases, same tests). */
+/** What he meant by a spoken phrase. Port of packages/contract/src/intents.ts: keep the two in step (same phrases, same tests). */
 sealed interface Intent {
     data object Default : Intent
     data object Later : Intent

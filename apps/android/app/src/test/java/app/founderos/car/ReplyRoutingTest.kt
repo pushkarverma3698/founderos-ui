@@ -35,8 +35,8 @@ class ReplyRoutingTest {
         while (true) { val h = line(); if (h.isEmpty()) break; if (h.startsWith("content-length:", ignoreCase = true)) length = h.substringAfter(":").trim().toInt() }
         val body = String(ByteArray(length).also { var n = 0; while (n < length) n += input.read(it, n, length - n) })
         calls.add("${request[0]} ${request[1]} $body".trim())
-        val json = if (status == 200) """{"id":"d-1","state":"held"}""" else """{"error":"decision is pending"}"""
-        val reason = if (status == 200) "OK" else "Conflict"
+        val json = if (status == 200) """{"id":"d-1","state":"held"}""" else if (status == 403) """{"error":"take-default on a money, send or secret decision: buttons only, not car"}""" else """{"error":"decision is pending"}"""
+        val reason = when (status) { 200 -> "OK"; 403 -> "Forbidden"; else -> "Conflict" }
         sock.getOutputStream().write("HTTP/1.1 $status $reason\r\nContent-Type: application/json\r\nContent-Length: ${json.length}\r\nConnection: close\r\n\r\n$json".toByteArray())
     }
 
@@ -46,17 +46,17 @@ class ReplyRoutingTest {
 
     @Test fun takeTheDefaultPostsToDefault() {
         Reply.run(bff(), "d-1", "take the default")
-        assertEquals(listOf("POST /api/decisions/d-1/default"), calls)
+        assertEquals(listOf("""POST /api/commands {"id":"take-default","args":{"decisionId":"d-1"},"channel":"car"}"""), calls)
     }
 
     @Test fun aSpokenAnswerPostsTheTextToAnswer() {
         Reply.run(bff(), "d-1", "Hosted")
-        assertEquals(listOf("""POST /api/decisions/d-1/answer {"text":"Hosted"}"""), calls)
+        assertEquals(listOf("""POST /api/commands {"id":"answer","args":{"decisionId":"d-1","text":"Hosted"},"channel":"car"}"""), calls)
     }
 
     @Test fun anExplicitAnswerPrefixIsStripped() {
         Reply.run(bff(), "d-1", "answer use Postgres")
-        assertEquals(listOf("""POST /api/decisions/d-1/answer {"text":"use Postgres"}"""), calls)
+        assertEquals(listOf("""POST /api/commands {"id":"answer","args":{"decisionId":"d-1","text":"use Postgres"},"channel":"car"}"""), calls)
     }
 
     @Test fun repeatSendsNothing() {
@@ -64,6 +64,22 @@ class ReplyRoutingTest {
         assertEquals(Reply.Action.Repeat, action)
         assertEquals(null, outcome)
         assertTrue(calls.isEmpty())
+    }
+
+    @Test fun laterGoesThroughCommandsOnTheCarChannel() {
+        Reply.run(bff(), "d-1", "later")
+        assertEquals(listOf("""POST /api/commands {"id":"later","args":{"decisionId":"d-1"},"channel":"car"}"""), calls)
+    }
+
+    @Test fun undoStaysOnTheDecisionRoute() {
+        Reply.run(bff(), "d-1", "undo")
+        assertEquals(listOf("POST /api/decisions/d-1/undo"), calls)
+    }
+
+    @Test fun aGatedRefusalReadsBackTheThumbLine() {
+        status = 403
+        val (action, outcome) = Reply.run(bff(), "d-1", "take the default")
+        assertEquals("That one needs your thumb. Use the buttons.", Reply.confirmation(action, outcome))
     }
 
     @Test fun aRefusalIsReadBack() {

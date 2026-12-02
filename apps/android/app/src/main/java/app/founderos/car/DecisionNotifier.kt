@@ -30,15 +30,20 @@ object DecisionNotifier {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.channel_decisions), NotificationManager.IMPORTANCE_HIGH))
     }
 
-    fun spoken(d: Decision): String = "${d.title}. ${d.question} Default: ${d.default}. Say take the default, or say your answer."
+    const val THUMB = "Needs your thumb: open FounderOS on the phone."
 
-    fun build(c: Context, projectId: String, projectName: String, decisionId: String, lines: List<Line>): Notification {
+    /** A gated decision (money, send, secret, ...) is read out but never answered from the car. */
+    fun spoken(d: Decision): String =
+        "${d.title}. ${d.question} Default: ${d.default}. " + if (d.gated) THUMB else "Say take the default, or say your answer."
+
+    fun build(c: Context, projectId: String, projectName: String, decisionId: String, lines: List<Line>, gated: Boolean = false): Notification {
         val me = Person.Builder().setName("You").build()
         val project = Person.Builder().setName(projectName).setKey(projectId).build()
         val style = NotificationCompat.MessagingStyle(me).setConversationTitle(projectName).setGroupConversation(false)
         for (l in lines) style.addMessage(l.text, l.at, if (l.fromMe) me else project)
 
-        val reply = NotificationCompat.Action.Builder(R.drawable.ic_stat, c.getString(R.string.reply_label), intentFor(c, ReplyReceiver::class.java, projectId, decisionId, mutable = true))
+        // A gated decision gets no reply action, so the car offers no way to answer it.
+        val reply = if (gated) null else NotificationCompat.Action.Builder(R.drawable.ic_stat, c.getString(R.string.reply_label), intentFor(c, ReplyReceiver::class.java, projectId, decisionId, mutable = true))
             .addRemoteInput(RemoteInput.Builder(KEY_REPLY).setLabel(c.getString(R.string.reply_label)).build())
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
             .setShowsUserInterface(false)
@@ -49,23 +54,23 @@ object DecisionNotifier {
             .setShowsUserInterface(false)
             .build()
 
-        return NotificationCompat.Builder(c, CHANNEL)
+        val builder = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setStyle(style)
-            .addAction(reply)
-            .addAction(markRead)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOnlyAlertOnce(false)
             .setAutoCancel(true)
             .setContentIntent(PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-            .build()
+        if (reply != null) builder.addAction(reply)
+        builder.addAction(markRead)
+        return builder.build()
     }
 
     /** Appends a line to the project's conversation and (re)posts it. */
-    fun post(c: Context, projectId: String, projectName: String, decisionId: String, line: Line) {
+    fun post(c: Context, projectId: String, projectName: String, decisionId: String, line: Line, gated: Boolean = false) {
         val lines = synchronized(history) { history.getOrPut(projectId) { mutableListOf() }.also { it.add(line); while (it.size > 6) it.removeAt(0) }.toList() }
-        c.getSystemService(NotificationManager::class.java).notify(notificationId(projectId), build(c, projectId, projectName, decisionId, lines))
+        c.getSystemService(NotificationManager::class.java).notify(notificationId(projectId), build(c, projectId, projectName, decisionId, lines, gated))
     }
 
     fun cancel(c: Context, projectId: String) {

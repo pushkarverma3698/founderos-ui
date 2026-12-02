@@ -36,6 +36,21 @@ class DecisionNotifierTest {
         assertEquals(DecisionNotifier.KEY_REPLY, a.remoteInputs!!.single().resultKey)
     }
 
+    private val gatedDecision = decision.copy(id = "d-2", reason = "money")
+    private fun buildGated() = DecisionNotifier.build(app, "p-1", "Demo Project", "d-2", listOf(DecisionNotifier.Line(DecisionNotifier.spoken(gatedDecision), 1L)), gatedDecision.gated)
+
+    @Test fun aGatedDecisionHasNoReplyActionButKeepsMarkAsRead() {
+        val n = buildGated()
+        val semantics = (0 until NotificationCompat.getActionCount(n)).map { NotificationCompat.getAction(n, it)!!.semanticAction }
+        assertFalse(semantics.contains(NotificationCompat.Action.SEMANTIC_ACTION_REPLY))
+        assertEquals(listOf(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ), semantics)
+    }
+
+    @Test fun aGatedMessageEndsWithTheThumbLine() {
+        assertTrue(DecisionNotifier.spoken(gatedDecision).endsWith("Needs your thumb: open FounderOS on the phone."))
+        assertFalse(DecisionNotifier.spoken(decision).contains("thumb"))
+    }
+
     @Test fun hasAMarkAsReadActionWithNoUi() {
         val a = NotificationCompat.getAction(build(), 1)!!
         assertEquals(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ, a.semanticAction)
@@ -67,6 +82,7 @@ class DecisionNotifierTest {
     }
 
     @Test fun confirmationTellsWhatHappened() {
+        assertEquals("That one needs your thumb. Use the buttons.", Reply.confirmation(Reply.Action.Default, Outcome(false, 403, "buttons only")))
         assertEquals("Took the default. Say undo within 10 seconds.", Reply.confirmation(Reply.Action.Default, Outcome(true, 200)))
         assertTrue(Reply.confirmation(Reply.Action.Answer("x"), Outcome(false, 409, "decision is pending")).startsWith("Already handled"))
     }

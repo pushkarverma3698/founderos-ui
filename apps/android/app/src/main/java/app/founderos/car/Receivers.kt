@@ -19,12 +19,13 @@ class ReplyReceiver : BroadcastReceiver() {
                 val bff = Bff(Settings.bffUrl(app))
                 val (action, outcome) = Reply.run(bff, decisionId, said)
                 val name = DecisionService.nameFor(projectId)
+                val gated = DecisionService.lastDecision(decisionId)?.gated ?: false
                 val now = System.currentTimeMillis()
-                if (said.isNotBlank()) DecisionNotifier.post(app, projectId, name, decisionId, DecisionNotifier.Line(said, now, fromMe = true))
+                if (said.isNotBlank()) DecisionNotifier.post(app, projectId, name, decisionId, DecisionNotifier.Line(said, now, fromMe = true), gated)
                 if (action == Reply.Action.Repeat) {
-                    DecisionService.lastDecision(decisionId)?.let { DecisionNotifier.post(app, projectId, name, decisionId, DecisionNotifier.Line(DecisionNotifier.spoken(it), now)) }
+                    DecisionService.lastDecision(decisionId)?.let { DecisionNotifier.post(app, projectId, name, decisionId, DecisionNotifier.Line(DecisionNotifier.spoken(it), now), gated) }
                 } else {
-                    DecisionNotifier.post(app, projectId, name, decisionId, DecisionNotifier.Line(Reply.confirmation(action, outcome), now + 1))
+                    DecisionNotifier.post(app, projectId, name, decisionId, DecisionNotifier.Line(Reply.confirmation(action, outcome), now + 1), gated)
                 }
             } finally {
                 pending.finish()

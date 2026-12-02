@@ -64,7 +64,7 @@ class DecisionService : Service() {
             var posted = 0
             for (d in bff.decisions().filter { it.status == "waiting" && it.id !in Settings.seen(c) }) {
                 decisions[d.id] = d
-                DecisionNotifier.post(c, d.projectId, nameFor(d.projectId), d.id, DecisionNotifier.Line(DecisionNotifier.spoken(d), System.currentTimeMillis()))
+                DecisionNotifier.post(c, d.projectId, nameFor(d.projectId), d.id, DecisionNotifier.Line(DecisionNotifier.spoken(d), System.currentTimeMillis()), d.gated)
                 Settings.markSeen(c, d.id)
                 posted++
             }
