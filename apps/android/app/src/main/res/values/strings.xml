@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FounderOS</string>
+    <string name="reply_label">Answer</string>
+    <string name="mark_read_label">Mark as read</string>
+    <string name="channel_decisions">Decisions</string>
+    <string name="channel_service">Connection</string>
+    <string name="service_running">Listening for decisions</string>
+    <string name="settings_hint">BFF address</string>
+    <string name="settings_save">Save and open</string>
+</resources>
