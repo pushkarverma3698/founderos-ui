@@ -21,7 +21,7 @@ export default defineConfig({
     {
       command: "pnpm --filter @founderos/bff start",
       url: `http://localhost:${bffPort}/api/health`,
-      env: { PORT: bffPort, DATA_DIR: dataDir },
+      env: { PORT: bffPort, DATA_DIR: dataDir, EVENTS_RELEASE_MS: "0" },
       reuseExistingServer: false,
     },
     {

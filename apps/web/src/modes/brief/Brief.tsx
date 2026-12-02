@@ -4,8 +4,7 @@ import { Orb } from "../../components/Orb.js";
 import type { OrbState } from "../../components/orbState.js";
 import { briefOrbLabel, emptyText, spokenBrief } from "./briefText.js";
 import "./brief.css";
-
-const canSpeak = (): boolean => typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
+import { canSpeak, speak, stopSpeaking } from "../../voice/speak.js";
 
 /** Brief mode: what moved since he last marked it seen. The orb reads it aloud; Mark seen moves "since". */
 export function Brief() {
@@ -30,7 +29,7 @@ export function Brief() {
   useEffect(() => {
     void load();
     return () => {
-      if (canSpeak()) window.speechSynthesis.cancel();
+      stopSpeaking();
     };
   }, [load]);
 
@@ -38,19 +37,15 @@ export function Brief() {
     if (!brief || !speakable) return;
     if (orb === "speaking") {
       spokenOnce.current += 1;
-      window.speechSynthesis.cancel();
+      stopSpeaking();
       setOrb("idle");
       return;
     }
     const run = ++spokenOnce.current;
-    const utterance = new SpeechSynthesisUtterance(spokenBrief(brief));
-    const done = (): void => {
+    stopSpeaking();
+    void speak(spokenBrief(brief)).then(() => {
       if (spokenOnce.current === run) setOrb("idle");
-    };
-    utterance.onend = done;
-    utterance.onerror = done;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
+    });
     setOrb("speaking");
   }
 

@@ -57,6 +57,7 @@
 
 .nav-mode {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -80,3 +81,6 @@
   align-items: start;
   padding-top: 56px;
 }
+
+.ask__orb { display: grid; justify-items: center; }
+.ask__orb .orb { --s: clamp(130px, 20dvh, 170px); }

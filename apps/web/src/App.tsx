@@ -7,6 +7,7 @@ import { Ask } from "./modes/ask/Ask.js";
 import { Brief } from "./modes/brief/Brief.js";
 import { Decide } from "./modes/decide/Decide.js";
 import { useDecisions } from "./modes/decide/useDecisions.js";
+import { Watch } from "./modes/watch/Watch.js";
 import "./styles.css";
 
 export function App() {
@@ -29,7 +30,7 @@ export function App() {
   return (
     <div className="shell">
       <Header waiting={waiting} status={status} path={path} />
-      {path === "/ask" ? <Ask /> : deciding ? <Decide state={decide} /> : path === "/brief" ? <Brief /> : <Home metrics={metrics} status={status} />}
+      {path === "/ask" ? <Ask /> : deciding ? <Decide state={decide} /> : path === "/brief" ? <Brief /> : path === "/watch" ? <Watch /> : <Home metrics={metrics} status={status} />}
     </div>
   );
 }
