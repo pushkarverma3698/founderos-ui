@@ -2,8 +2,15 @@ import { chipText } from "./orbState.js";
 
 export type BffStatus = "checking" | "ok" | "down";
 
-/** Wordmark, the "N need you" chip, the BFF status and the Home / Ask links. */
-export function Header({ waiting, status, asking, deciding = false }: { waiting: number | null; status: BffStatus; asking: boolean; deciding?: boolean }) {
+const MODES = [
+  { href: "/", label: "Home", testid: undefined },
+  { href: "/decide", label: "Decide", testid: "nav-decide" },
+  { href: "/brief", label: "Brief", testid: "nav-brief" },
+  { href: "/ask", label: "Ask", testid: "nav-ask" },
+] as const;
+
+/** Wordmark, the "N need you" chip, the BFF status and the mode links. `path` is the current pathname. */
+export function Header({ waiting, status, path }: { waiting: number | null; status: BffStatus; path: string }) {
   return (
     <header className="topbar">
       <div className="topbar__brand">
@@ -20,9 +27,11 @@ export function Header({ waiting, status, asking, deciding = false }: { waiting:
           </span>
         )}
         <nav className="nav-mode" aria-label="Mode">
-          <a href="/" aria-current={asking || deciding ? undefined : "page"}>Home</a>
-          <a href="/decide" data-testid="nav-decide" aria-current={deciding ? "page" : undefined}>Decide</a>
-          <a href="/ask" data-testid="nav-ask" aria-current={asking ? "page" : undefined}>Ask</a>
+          {MODES.map((m) => (
+            <a key={m.href} href={m.href} data-testid={m.testid} aria-current={path === m.href ? "page" : undefined}>
+              {m.label}
+            </a>
+          ))}
         </nav>
       </div>
     </header>

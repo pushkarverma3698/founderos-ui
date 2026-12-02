@@ -4,6 +4,7 @@ import { Header, type BffStatus } from "./components/Header.js";
 import { Home } from "./components/Home.js";
 import { useMetrics } from "./components/useMetrics.js";
 import { Ask } from "./modes/ask/Ask.js";
+import { Brief } from "./modes/brief/Brief.js";
 import { Decide } from "./modes/decide/Decide.js";
 import { useDecisions } from "./modes/decide/useDecisions.js";
 import "./styles.css";
@@ -21,14 +22,14 @@ export function App() {
       .catch(() => setStatus("down"));
   }, []);
 
-  const asking = window.location.pathname === "/ask";
-  const deciding = window.location.pathname === "/decide";
+  const path = window.location.pathname;
+  const deciding = path === "/decide";
   const decide = useDecisions(deciding);
   const waiting = deciding ? (decide.queue ? decide.queue.length : null) : metrics ? metrics.waiting : null;
   return (
     <div className="shell">
-      <Header waiting={waiting} status={status} asking={asking} deciding={deciding} />
-      {asking ? <Ask /> : deciding ? <Decide state={decide} /> : <Home metrics={metrics} status={status} />}
+      <Header waiting={waiting} status={status} path={path} />
+      {path === "/ask" ? <Ask /> : deciding ? <Decide state={decide} /> : path === "/brief" ? <Brief /> : <Home metrics={metrics} status={status} />}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { eventRoutes } from "./routes/events.js";
 import { ideaRoutes } from "./routes/ideas.js";
 import { metricsRoutes } from "./routes/metrics.js";
 import { projectRoutes } from "./routes/projects.js";
+import { createSeenStore, type SeenStore } from "./seen.js";
 import { mountStatic } from "./static.js";
 
 export interface AppOptions {
@@ -21,6 +22,8 @@ export interface AppOptions {
   webDist?: string;
   /** Where decision timings are kept. Defaults to an in-memory store. */
   metrics?: MetricsStore;
+  /** Where each user's "last seen" Brief time is kept. Defaults to memory. */
+  seen?: SeenStore;
 }
 
 export function createApp(
@@ -33,7 +36,7 @@ export function createApp(
   app.use("*", jsonOnlyWrites);
   const metrics = opts.metrics ?? createMetricsStore();
   const adapter = withMetrics(rawAdapter, metrics);
-  const deps = { adapter, decisions: decisions ?? createDecisionService(adapter), metrics };
+  const deps = { adapter, decisions: decisions ?? createDecisionService(adapter), metrics, seen: opts.seen ?? createSeenStore() };
   app.get("/api/health", (c) => c.json(HealthSchema.parse({ ok: true })));
   for (const mount of [briefRoutes, decisionRoutes, projectRoutes, ideaRoutes, eventRoutes, metricsRoutes]) app.route("/", mount(deps));
   if (opts.webDist) mountStatic(app, opts.webDist);
