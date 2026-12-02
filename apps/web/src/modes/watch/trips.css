@@ -1,0 +1,59 @@
+.trips {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: calc(var(--r-card) / 2);
+  border: 1px solid var(--c-surface-border);
+  background: var(--c-surface);
+}
+
+.trips__title {
+  margin: 0 0 8px;
+  font-family: var(--f-display);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.trips__park {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0 0 8px;
+}
+
+.trips__empty {
+  margin: 0;
+  color: var(--c-text-dim, var(--c-text));
+}
+
+.trips__map {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--c-surface-border);
+  color: var(--c-text);
+  text-decoration: none;
+}
+
+.trips__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.trips__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--c-surface-border);
+}
+
+.trips__dur {
+  font-variant-numeric: tabular-nums;
+}

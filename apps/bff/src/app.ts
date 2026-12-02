@@ -15,6 +15,8 @@ import { metricsRoutes } from "./routes/metrics.js";
 import { pushRoutes, type PushDeps } from "./routes/push.js";
 import { projectRoutes } from "./routes/projects.js";
 import { createSeenStore, type SeenStore } from "./seen.js";
+import { createTripStore, type TripStore } from "./trips.js";
+import { tripRoutes } from "./routes/trips.js";
 import { mountStatic } from "./static.js";
 
 export interface AppOptions {
@@ -26,6 +28,8 @@ export interface AppOptions {
   metrics?: MetricsStore;
   /** Where each user's "last seen" Brief time is kept. Defaults to memory. */
   seen?: SeenStore;
+  /** Where the phone's drive log is kept. Defaults to memory. */
+  trips?: TripStore;
   /** Web Push wiring. Undefined leaves the push routes unmounted. */
   push?: PushDeps;
 }
@@ -40,9 +44,9 @@ export function createApp(
   app.use("*", jsonOnlyWrites);
   const metrics = opts.metrics ?? createMetricsStore();
   const adapter = withMetrics(rawAdapter, metrics);
-  const deps = { adapter, decisions: decisions ?? createDecisionService(adapter), metrics, seen: opts.seen ?? createSeenStore() };
+  const deps = { adapter, decisions: decisions ?? createDecisionService(adapter), metrics, seen: opts.seen ?? createSeenStore(), trips: opts.trips ?? createTripStore() };
   app.get("/api/health", (c) => c.json(HealthSchema.parse(opts.push ? { ok: true, push: opts.push.publicKey ? "on" : "off" } : { ok: true })));
-  for (const mount of [briefRoutes, commandRoutes, decisionRoutes, projectRoutes, ideaRoutes, eventRoutes, metricsRoutes]) app.route("/", mount(deps));
+  for (const mount of [briefRoutes, commandRoutes, decisionRoutes, projectRoutes, ideaRoutes, eventRoutes, metricsRoutes, tripRoutes]) app.route("/", mount(deps));
   if (opts.push) app.route("/", pushRoutes(opts.push));
   if (opts.webDist) mountStatic(app, opts.webDist);
   return app;

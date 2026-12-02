@@ -4,7 +4,7 @@ import { brief } from "../commands/reads.js";
 import type { Deps } from "./deps.js";
 
 /** Tailscale Serve names the user; with no header (dev, mock, e2e) there is one local user. */
-const userOf = (header: string | undefined): string => header?.trim().toLowerCase() || "local";
+export const userOf = (header: string | undefined): string => header?.trim().toLowerCase() || "local";
 
 export function briefRoutes(deps: Deps): Hono {
   const { seen } = deps;
