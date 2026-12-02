@@ -4,6 +4,7 @@ import { createAdapter } from "./adapters/index.js";
 import { createApp } from "./app.js";
 import { parseLogins } from "./auth.js";
 import { createMetricsStore } from "./metrics.js";
+import { createSeenStore } from "./seen.js";
 
 const port = Number(process.env.PORT ?? 8787);
 const host = process.env.HOST || undefined;
@@ -13,6 +14,7 @@ const app = createApp(createAdapter(process.env.ADAPTER), undefined, {
   allowedLogins: process.env.AUTH === "tailscale" ? parseLogins(process.env.ALLOWED_LOGINS) : undefined,
   webDist: process.env.WEB_DIST || undefined,
   metrics: createMetricsStore(join(dataDir, "metrics.json")),
+  seen: createSeenStore(join(dataDir, "seen.json")),
 });
 serve({ fetch: app.fetch, port, hostname: host }, () => {
   console.log(`bff listening on ${host ?? "all interfaces"}:${port}`);
