@@ -31,7 +31,7 @@ function UndoBar({ undo, onUndo, onExpire }: { undo: UndoState; onUndo: () => vo
 
 /** Decide mode: one waiting decision in the conversation, three buttons in the answer slot, a 10 s undo. */
 export function Decide({ state }: { state: State }) {
-  const { queue, undo, error, choose, undoLast, clearUndo } = state;
+  const { queue, queued, offline, undo, error, choose, undoLast, clearUndo } = state;
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const start = useRef<{ x: number; y: number } | undefined>(undefined);
@@ -94,6 +94,11 @@ export function Decide({ state }: { state: State }) {
         {voice.heard && <p className="home__detail" data-testid="heard">You said “{voice.heard}”</p>}
         {(error ?? voice.problem) && <p className="home__detail decide__error" role="alert">{error ?? voice.problem}</p>}
       </section>
+      {(queued > 0 || offline) && (
+        <p className="home__detail decide__queued" data-testid="queued" role="status">
+          {queued > 0 ? `${queued} queued · sends when you are back online` : "Offline · showing the last state"}
+        </p>
+      )}
       <div className="home__slot decide__slot" data-testid="answer-slot">
         {card && !typing && (
           <>

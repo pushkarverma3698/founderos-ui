@@ -25,3 +25,31 @@ export function targetUrl(url: string, origin: string): string {
     return "/decide";
   }
 }
+
+/** Reads the worker keeps a copy of, so the last state is readable offline. Never a write, never the live stream. */
+export const CACHED_READS = ["api/brief", "api/decisions", "api/projects", "api/runs"] as const;
+
+export type Kind = "api" | "page" | "asset" | "other";
+
+/**
+ * How a GET is cached. `scope` is the worker's own path ("/" or "/demo/"), so the demo caches under /demo/ only.
+ * api: network first, last copy offline. page: the app shell, same. asset: hashed build files, cache first.
+ */
+export function kindOf(method: string, mode: string, pathname: string, scope: string): Kind | undefined {
+  if (method !== "GET" || !pathname.startsWith(scope)) return undefined;
+  const rel = pathname.slice(scope.length);
+  if (rel.startsWith("api/")) return (CACHED_READS as readonly string[]).includes(rel) ? "api" : undefined;
+  if (mode === "navigate") return "page";
+  if (rel.startsWith("assets/")) return "asset";
+  return rel === "sw.js" ? undefined : "other";
+}
+
+/** The hashed build files an index.html pulls in, as paths. */
+export function assetsIn(html: string, scope: string): string[] {
+  const out = new Set<string>();
+  for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    const p = m[1] ?? "";
+    if (p.startsWith(scope) && !p.startsWith("//")) out.add(p);
+  }
+  return [...out];
+}
