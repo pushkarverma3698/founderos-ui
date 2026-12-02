@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 const count = async (page: Page) => Number((await page.getByTestId("chip").innerText()).match(/\d+/)?.[0]);
 
-test("palette: Ctrl-K lists the registry, fuzzy search runs a read, a tier 3 command only shows its card", async ({ page }, info) => {
+test("palette: Ctrl-K lists the registry, fuzzy search runs a read, a tier 3 command shows its card and Confirm runs it once", async ({ page }, info) => {
   await page.goto("/");
   await expect(page.getByTestId("bff-status")).toHaveText("BFF ok"); // the app has mounted
   await page.keyboard.press("Control+k");
@@ -27,6 +27,10 @@ test("palette: Ctrl-K lists the registry, fuzzy search runs a read, a tier 3 com
   await expect(page.getByTestId("palette-card")).toContainText("needs your tap");
   await expect(page.getByTestId("palette-result")).toHaveCount(0);
   await page.screenshot({ path: `e2e-screenshots/palette-card-${info.project.name}.png` });
+  await page.getByTestId("palette-confirm").click();
+  await expect(page.getByTestId("palette-result")).toContainText("Merged PR 12 on lantern");
+  await expect(page.getByTestId("palette-card")).toHaveCount(0);
+  await page.screenshot({ path: `e2e-screenshots/palette-confirmed-${info.project.name}.png` });
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("palette")).toHaveCount(0);
 });

@@ -6,7 +6,7 @@ import type { Deps } from "./deps.js";
 
 export function decisionRoutes(deps: Deps): Hono {
   const r = new Hono();
-  const reply = (c: { json: (b: unknown, s?: 200 | 404 | 409 | 400 | 403 | 501) => Response }, o: Out): Response =>
+  const reply = (c: { json: (b: unknown, s?: 200 | 404 | 409 | 410 | 400 | 403 | 501) => Response }, o: Out): Response =>
     o.ok ? c.json(o.data) : c.json({ error: o.error }, o.status);
 
   /** Idempotency-Key from the offline queue: a resent answer replays the first outcome and writes nothing. */
