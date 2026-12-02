@@ -5,6 +5,7 @@ import { Home } from "./components/Home.js";
 import { useMetrics } from "./components/useMetrics.js";
 import { Ask } from "./modes/ask/Ask.js";
 import { Brief } from "./modes/brief/Brief.js";
+import { Drive } from "./modes/drive/Drive.js";
 import { Decide } from "./modes/decide/Decide.js";
 import { useDecisions } from "./modes/decide/useDecisions.js";
 import { Watch } from "./modes/watch/Watch.js";
@@ -28,6 +29,9 @@ export function App() {
   const deciding = path === "/decide";
   const decide = useDecisions(deciding);
   const waiting = deciding ? (decide.queue ? decide.queue.length : null) : metrics ? metrics.waiting : null;
+  // ?drive=1 opens Drive anywhere except Watch, where it asks for Watch's own car list.
+  const driveParam = new URLSearchParams(window.location.search).get("drive") === "1";
+  if (path === "/drive" || (driveParam && path !== "/watch")) return <Drive />;
   return (
     <div className="shell">
       <Header waiting={waiting} status={status} path={path} />
