@@ -83,6 +83,7 @@ export function Brief() {
                 <li key={p.projectId} className="brief__item" data-testid="brief-project" data-ci={p.ciState}>
                   <h2 className="brief__headline" data-testid="brief-headline">{p.headline ?? p.name}</h2>
                   {p.detail && <p className="brief__detail">{p.detail}</p>}
+                  {p.release && <p className="brief__release" data-testid="brief-release">{p.release}</p>}
                   <div className="brief__links">
                     {p.lines
                       .filter((l, i, all) => l.href && (l.kind !== "decision" || all.findIndex((x) => x.kind === "decision") === i))

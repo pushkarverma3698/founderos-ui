@@ -22,6 +22,11 @@ function setup() {
         const at = new Date(redAt).toISOString();
         return JSON.stringify({ workflow_runs: [{ id: 777, name: "CI", head_branch: "beta", status: "completed", conclusion: "failure", html_url: "https://github.com/example-org/repo-c/actions/runs/777", updated_at: at }] });
       }
+      // The release poll: every repo has a beta branch, a promotion PR, a deploy run and CI, so it makes the most calls it can.
+      if (args[1]?.includes("/compare/main...beta")) return '{"ahead_by":3}';
+      if (args[1]?.includes("/pulls?base=main")) return '[{"number":9,"html_url":"https://example.invalid/pull/9","head":{"ref":"chore/promote-x","sha":"abc"}}]';
+      if (args[1]?.includes("/workflows/deploy.yml/runs")) return '{"workflow_runs":[{"head_sha":"abc","updated_at":"2026-12-01T20:52:00Z"}]}';
+      if (args[1]?.includes("/check-runs")) return '{"check_runs":[{"status":"completed","conclusion":"success"}]}';
       if (args[1]?.includes("/actions/runs")) return '{"workflow_runs":[]}';
       return "[]";
     }
@@ -48,6 +53,9 @@ describe("CI poll call budget", () => {
       const runCalls = ghCalls.filter((c) => c[2]?.includes("/actions/runs"));
       expect(runCalls.length).toBeLessThanOrEqual(300);
       expect(ghCalls.length).toBeLessThanOrEqual(300);
+      const releaseCalls = ghCalls.filter((c) => /compare|pulls\?base=main|deploy\.yml|check-runs/.test(c[2] ?? ""));
+      expect(releaseCalls.length).toBeGreaterThan(0); // the release poll really ran inside the budget
+      expect(releaseCalls.every((c) => !c[2]?.includes("per_page=100") || c[2].includes("check-runs"))).toBe(true);
       stop();
     } finally {
       vi.useRealTimers();

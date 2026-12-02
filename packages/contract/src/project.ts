@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ReleaseSchema } from "./release.js";
 
 export const CiStateSchema = z.enum(["green", "red", "none"]);
 export type CiState = z.infer<typeof CiStateSchema>;
@@ -10,6 +11,7 @@ export const ProjectSchema = z.object({
   decisionsWaiting: z.number().int().nonnegative(),
   lastRunAt: z.string().datetime().optional(),
   ciState: CiStateSchema,
+  release: ReleaseSchema.optional(),
 });
 export type Project = z.infer<typeof ProjectSchema>;
 

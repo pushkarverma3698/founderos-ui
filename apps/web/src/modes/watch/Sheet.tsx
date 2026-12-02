@@ -1,6 +1,7 @@
 import { url } from "../../base.js";
 import { useEffect, useRef } from "react";
 import type { ProjectFacts } from "./model.js";
+import { ReleaseBlock } from "./ReleaseBlock.js";
 
 const when = (iso: string) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -23,6 +24,8 @@ export function Sheet({ facts, onClose }: { facts: ProjectFacts; onClose: () => 
           <button type="button" ref={close} className="wsheet__close" onClick={onClose} data-testid="sheet-close">Close</button>
         </header>
         <p className="wsheet__sum">{running.length} running · {waiting.length} waiting · {merged.length} recent merges</p>
+
+        <ReleaseBlock project={project} />
 
         <h3>Decisions</h3>
         {waiting.length === 0 ? <p className="wsheet__none">Nothing waiting on you.</p> : (

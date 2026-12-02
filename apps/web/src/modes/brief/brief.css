@@ -89,6 +89,8 @@
   }
 }
 
+.brief__release { margin: 0.25rem 0 0; font-size: 0.85rem; opacity: 0.75; }
+
 .brief__link {
   display: flex;
   flex-wrap: wrap;

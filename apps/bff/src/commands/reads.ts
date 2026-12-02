@@ -1,4 +1,4 @@
-import { BriefSchema, DecisionListSchema, spokenNeeds, type Brief } from "@founderos/contract";
+import { BriefSchema, DecisionListSchema, releaseText, spokenNeeds, type Brief } from "@founderos/contract";
 import { withText } from "../brief.js";
 import { listNeeds } from "../needs.js";
 import { fine, type Handler } from "./types.js";
@@ -24,4 +24,12 @@ export const waiting: Handler<Record<string, never>> = async (deps) => {
   const [{ needs, count }, list] = await Promise.all([listNeeds(deps), deps.decisions.list()]);
   const { decisions: ds } = DecisionListSchema.parse({ decisions: list.filter((d) => d.status === "waiting") });
   return fine({ text: spokenNeeds(needs), count, needs, decisions: ds });
+};
+
+/** "Is it promoted?": one line per project with a beta branch, the same text on screen and spoken. */
+export const release: Handler<Record<string, never>> = async (deps) => {
+  const withRelease = (await deps.adapter.listProjects()).filter((p) => p.release);
+  const releases = withRelease.map((p) => ({ projectId: p.id, name: p.name, release: p.release, line: releaseText(p.release!) }));
+  const text = releases.length === 0 ? "No project has a beta branch." : releases.map((r) => `${r.name}: ${r.line}`).join(". ");
+  return fine({ text, releases });
 };

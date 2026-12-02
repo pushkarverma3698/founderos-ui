@@ -1,4 +1,5 @@
 import { collectLines } from "../brief.js";
+import { releaseText } from "@founderos/contract";
 import type { Brief, BriefLine, Decision, Event, IdeaCreated, IdeaDraft, IdeaPreview, Project, RoutineStart, Run } from "@founderos/contract";
 import { draftIdea } from "../ideas/classify.js";
 import { buildDecisions } from "./mock-decisions.js";
@@ -11,7 +12,7 @@ export type MockOptions = { now?: () => number; eventEveryMs?: number };
 export function createMockAdapter(opts: MockOptions = {}): Adapter {
   const now = opts.now ?? Date.now;
   const eventEveryMs = opts.eventEveryMs ?? 4000;
-  const projects: Project[] = buildProjects();
+  const projects: Project[] = buildProjects(now());
   const decisions: Decision[] = buildDecisions(now());
   const runs: Run[] = buildRuns(now());
   const listeners = new Set<(e: Event) => void>();
@@ -80,7 +81,7 @@ export function createMockAdapter(opts: MockOptions = {}): Adapter {
           .map((p) => {
             const l = lines(p.id);
             if (p.ciState === "red") l.unshift({ kind: "ci-red", text: "CI is red", at: iso() });
-            return { projectId: p.id, name: p.name, ciState: p.ciState, lines: l };
+            return { projectId: p.id, name: p.name, ciState: p.ciState, lines: l, ...(p.release ? { release: releaseText(p.release) } : {}) };
           })
           .filter((p) => p.lines.length > 0),
       };

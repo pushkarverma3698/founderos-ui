@@ -9,6 +9,7 @@ export * from "./decision.js";
 export * from "./event.js";
 export * from "./idea.js";
 export * from "./project.js";
+export * from "./release.js";
 export * from "./run.js";
 export * from "./metrics.js";
 export * from "./intents.js";
