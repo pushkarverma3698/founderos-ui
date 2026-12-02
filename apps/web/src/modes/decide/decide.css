@@ -1,0 +1,42 @@
+.home__talk.decide__talk { min-height: 300px; touch-action: pan-y; user-select: none; }
+.decide__error { color: var(--c-down); }
+
+.decide__slot { display: flex; gap: 8px; }
+.decide__slot form { display: flex; gap: 8px; width: 100%; }
+.decide__slot button,
+.decide__undo button {
+  flex: 1;
+  min-height: 56px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--c-accent);
+  background: var(--c-accent-soft);
+  color: var(--c-text);
+  font: 600 16px var(--f-body);
+  cursor: pointer;
+}
+.decide__slot button:disabled { opacity: 0.5; cursor: default; }
+.decide__slot input {
+  flex: 3;
+  min-width: 0;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--c-surface-border);
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+}
+.decide__slot form button { flex: 1; padding: 0 10px; }
+.decide__slot kbd { display: none; font: inherit; opacity: 0.6; margin-right: 4px; }
+@media (hover: hover) and (pointer: fine) { .decide__slot kbd { display: inline; } }
+
+.decide__bottom { flex: 1; display: flex; align-items: flex-end; justify-content: center; width: 100%; min-height: 64px; }
+.decide__undo {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; padding: 8px 8px 8px 18px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--c-surface-border);
+  background: var(--c-surface);
+  color: var(--c-text-muted);
+  animation: rise var(--m-duration) var(--m-ease) both;
+}
+.decide__undo button { flex: none; min-height: 44px; padding: 0 18px; }

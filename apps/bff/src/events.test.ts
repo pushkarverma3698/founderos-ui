@@ -3,6 +3,7 @@ import { EventSchema } from "@founderos/contract";
 import type { Event } from "@founderos/contract";
 import { createMockAdapter } from "./adapters/mock.js";
 import { createApp } from "./app.js";
+import { RELEASE_AFTER_MS } from "./routes/events.js";
 
 afterEach(() => vi.useRealTimers());
 
@@ -63,5 +64,22 @@ describe("mock event stream", () => {
     expect(buf).toContain("id: 2");
     expect(buf).toContain("id: 3");
     expect(buf).not.toContain("id: 1\n");
+  });
+
+  it("releases the adapter a few seconds after the last client leaves", async () => {
+    vi.useFakeTimers();
+    let listening = 0;
+    const mock = createMockAdapter();
+    const app = createApp({ ...mock, subscribe: () => ((listening += 1), () => (listening -= 1)) });
+    const res = await app.request("/api/events");
+    const reader = res.body?.getReader();
+    if (!reader) throw new Error("no body");
+    await reader.read();
+    expect(listening).toBe(1);
+    await reader.cancel();
+    await vi.advanceTimersByTimeAsync(RELEASE_AFTER_MS - 1000);
+    expect(listening).toBe(1);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(listening).toBe(0);
   });
 });

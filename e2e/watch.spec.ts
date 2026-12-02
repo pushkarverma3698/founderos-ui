@@ -14,8 +14,8 @@ test("watch: the ring shows every project, a merge pulses one node, a tap opens 
   await expect(page.getByTestId("scene")).toBeVisible();
   await expect(page.getByTestId("watch")).toHaveAttribute("data-view", "scene");
   await expect(page.locator(".wnode")).toHaveCount(7);
-  // Seeded data: one builder is running, and decisions wait on the ring.
-  await expect(page.getByTestId("node-pinwheel")).toHaveAttribute("data-running", "1");
+  // Seeded data: a builder is running, and decisions wait on the ring. The other viewport's run may have started more.
+  await expect(page.getByTestId("node-pinwheel")).toHaveAttribute("data-running", /^[1-9]\d*$/);
   await expect(page.getByTestId("sat-pinwheel")).toHaveCount(1);
   await expect(page.locator('.wnode:not([data-waiting="0"]) .wnode__count').first()).toBeVisible();
   await page.screenshot({ path: `e2e-screenshots/watch-3d-${info.project.name}.png` });
@@ -44,7 +44,7 @@ test.describe("reduced motion", () => {
     await expect(page.getByTestId("watch")).toHaveAttribute("data-view", "list");
     await expect(page.getByTestId("scene")).toHaveCount(0);
     await expect(page.locator(".wrow")).toHaveCount(7);
-    await expect(page.getByTestId("row-pinwheel")).toContainText("1 running");
+    await expect(page.getByTestId("row-pinwheel")).toContainText(/[1-9]\d* running/);
     await expect(page.getByTestId("view-toggle")).toHaveCount(0);
     const project = await firstMerge(page);
     await expect(page.locator('.wrow[data-pulses="1"]')).toHaveCount(1);

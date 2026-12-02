@@ -5,6 +5,8 @@ import type { Event } from "@founderos/contract";
 import type { Deps } from "./deps.js";
 
 const KEEP = 200;
+/** How long the adapter subscription outlives the last client, so a phone that drops and reconnects still gets its gap replayed. */
+export const RELEASE_AFTER_MS = 5000;
 
 /**
  * SSE feed. Every frame carries an increasing `id`; a client that reconnects with Last-Event-ID
@@ -16,8 +18,12 @@ export function eventRoutes({ adapter }: Deps): Hono {
   const live = new Set<(entry: { id: number; event: Event }) => void>();
   let seq = 0;
   let stop: (() => void) | undefined;
-  // One adapter subscription for the whole process, started on the first client, so the log keeps filling between connections.
+  let release: ReturnType<typeof setTimeout> | undefined;
+  // One adapter subscription shared by every client. It outlives the last client by RELEASE_AFTER_MS so a reconnect gap
+  // is replayed, then stops: an idle BFF does not keep polling, and the mock does not keep changing its data.
   const ensureSubscribed = (): void => {
+    clearTimeout(release);
+    release = undefined;
     stop ??= adapter.subscribe((raw) => {
       const entry = { id: ++seq, event: EventSchema.parse(raw) };
       log.push(entry);
@@ -40,6 +46,14 @@ export function eventRoutes({ adapter }: Deps): Hono {
       await stream.writeSSE({ event: "ready", data: JSON.stringify({ lastId: seq }) });
       await done;
       live.delete(onEntry);
+      if (live.size === 0) {
+        clearTimeout(release);
+        release = setTimeout(() => {
+          if (live.size > 0) return;
+          stop?.();
+          stop = undefined;
+        }, RELEASE_AFTER_MS);
+      }
     });
   });
   return r;
