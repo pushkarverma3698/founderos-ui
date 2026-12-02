@@ -5,6 +5,7 @@ import { Home } from "./components/Home.js";
 import { useMetrics } from "./components/useMetrics.js";
 import { Ask } from "./modes/ask/Ask.js";
 import { Brief } from "./modes/brief/Brief.js";
+import { Drive } from "./modes/drive/Drive.js";
 import { Decide } from "./modes/decide/Decide.js";
 import { useDecisions } from "./modes/decide/useDecisions.js";
 import "./styles.css";
@@ -26,6 +27,7 @@ export function App() {
   const deciding = path === "/decide";
   const decide = useDecisions(deciding);
   const waiting = deciding ? (decide.queue ? decide.queue.length : null) : metrics ? metrics.waiting : null;
+  if (path === "/drive" || new URLSearchParams(window.location.search).get("drive") === "1") return <Drive />;
   return (
     <div className="shell">
       <Header waiting={waiting} status={status} path={path} />
