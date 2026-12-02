@@ -45,6 +45,7 @@ export function createFakeExec(opts: { journal?: string } = {}): { exec: Exec; w
     if (file === "systemctl" && args[0] === "show" && started.has(args[1] ?? "")) return "ActiveState=active\n";
     if (file === "gh" && args[1]?.includes("/check-runs")) return fx(args[1].includes("lantern") ? "check-runs-green.json" : "check-runs-red.json");
     if (file === "gh" && args[1]?.includes("/actions/runs?")) return args[1].includes("lantern") && args[1].includes("branch=beta") ? fx("actions-runs.json") : '{"workflow_runs":[]}';
+    if (file === "gh" && args[1]?.includes("/pulls?state=open")) return args[1].includes("lantern") ? fx("pulls-open.json") : "[]";
     if (file === "gh" && args[1]?.includes("/pulls?")) return args[1].includes("lantern") ? fx("pulls.json") : "[]";
     if (file === "systemctl" && args[1]?.includes("claude-routine@lantern")) return fx("systemctl-lantern.txt");
     if (file === "systemctl") return fx("systemctl-harbor.txt");

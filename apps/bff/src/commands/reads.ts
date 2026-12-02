@@ -1,5 +1,6 @@
-import { BriefSchema, DecisionListSchema, type Brief } from "@founderos/contract";
+import { BriefSchema, DecisionListSchema, spokenNeeds, type Brief } from "@founderos/contract";
 import { withText } from "../brief.js";
+import { listNeeds } from "../needs.js";
 import { fine, type Handler } from "./types.js";
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -19,8 +20,9 @@ export const status: Handler<Record<string, never>> = async ({ adapter, decision
   });
 };
 
-export const waiting: Handler<Record<string, never>> = async ({ decisions }) => {
-  const list = (await decisions.list()).filter((d) => d.status === "waiting");
-  const { decisions: ds } = DecisionListSchema.parse({ decisions: list });
-  return fine({ text: ds.length ? `${ds.length} waiting.` : "Nothing is waiting.", decisions: ds });
+/** The needs list is the answer; `decisions` stays for the callers that answer a card by id. The spoken text is the count and the top 3. */
+export const waiting: Handler<Record<string, never>> = async (deps) => {
+  const [{ needs, count }, list] = await Promise.all([listNeeds(deps), deps.decisions.list()]);
+  const { decisions: ds } = DecisionListSchema.parse({ decisions: list.filter((d) => d.status === "waiting") });
+  return fine({ text: spokenNeeds(needs), count, needs, decisions: ds });
 };

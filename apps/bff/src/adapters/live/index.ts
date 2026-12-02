@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { collectLines } from "../../brief.js";
 import { IdeaTypeSchema, type Brief, type BriefLine, type Decision, type Event, type IdeaCreated, type IdeaDraft, type IdeaPreview, type Project, type RoutineStart, type Run } from "@founderos/contract";
 import { draftIdea, notesFor } from "../../ideas/classify.js";
-import { InvalidInputError, type Adapter, type DecisionAction } from "../types.js";
+import { InvalidInputError, type Adapter, type DecisionAction, type WaitingPr } from "../types.js";
 import { hasDefault } from "../../decision-default.js";
 import { parseDecisionId, toDecision } from "./decisions.js";
 import { createLogOnce, realExec, type Exec, type LogOnce } from "./exec.js";
@@ -116,6 +116,12 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     };
   }
 
+  async function listWaitingPrs(): Promise<WaitingPr[]> {
+    const projects = await tracker.projects();
+    const lists = await Promise.all(projects.map(async (p) => (await github.openPrs(p.repo)).map((pr): WaitingPr => ({ id: `pr-${p.repo.split("/").pop()}-${pr.number}`, project: p.project, number: pr.number, title: pr.title, url: pr.url, openedAt: pr.openedAt }))));
+    return lists.flat();
+  }
+
   const listeners = new Set<(event: Event) => void>();
   const seen = new Set<string>();
   const seenRuns = new Map<string, number>(); // run key -> when first seen; capped so it cannot grow forever
@@ -171,6 +177,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
       return (await listProjects()).find((p) => p.id === id);
     },
     listRuns,
+    listWaitingPrs,
     async applyDecision(id: string, action: DecisionAction): Promise<void> {
       const ref = parseDecisionId(id);
       const d = (await waiting()).find((x) => x.id === id);

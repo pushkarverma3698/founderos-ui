@@ -13,6 +13,7 @@ import { decisionRoutes } from "./routes/decisions.js";
 import { eventRoutes } from "./routes/events.js";
 import { ideaRoutes } from "./routes/ideas.js";
 import { metricsRoutes } from "./routes/metrics.js";
+import { needsRoutes } from "./routes/needs.js";
 import { pushRoutes, type PushDeps } from "./routes/push.js";
 import { projectRoutes } from "./routes/projects.js";
 import { createSeenStore, type SeenStore } from "./seen.js";
@@ -49,7 +50,7 @@ export function createApp(
   const adapter = withMetrics(rawAdapter, metrics);
   const deps = { adapter, decisions: decisions ?? createDecisionService(adapter), metrics, seen: opts.seen ?? createSeenStore(), trips: opts.trips ?? createTripStore(), cards: opts.cards ?? createCardStore() };
   app.get("/api/health", (c) => c.json(HealthSchema.parse(opts.push ? { ok: true, push: opts.push.publicKey ? "on" : "off" } : { ok: true })));
-  for (const mount of [briefRoutes, commandRoutes, decisionRoutes, projectRoutes, ideaRoutes, eventRoutes, metricsRoutes, tripRoutes]) app.route("/", mount(deps));
+  for (const mount of [briefRoutes, commandRoutes, decisionRoutes, projectRoutes, ideaRoutes, eventRoutes, metricsRoutes, needsRoutes, tripRoutes]) app.route("/", mount(deps));
   if (opts.push) app.route("/", pushRoutes(opts.push));
   if (opts.webDist) mountStatic(app, opts.webDist);
   return app;
