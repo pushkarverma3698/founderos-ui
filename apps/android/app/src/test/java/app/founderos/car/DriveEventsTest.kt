@@ -15,6 +15,15 @@ class DriveEventsTest {
     private var n = 0
     private fun id() = "d${++n}"
 
+    @Test fun onlyTheSystemAclActionsMakeACarEvent() {
+        assertEquals(true, DriveEvents.carEventFrom("android.bluetooth.device.action.ACL_CONNECTED"))
+        assertEquals(false, DriveEvents.carEventFrom("android.bluetooth.device.action.ACL_DISCONNECTED"))
+        assertNull(DriveEvents.carEventFrom("com.evil.FAKE_CONNECT"))
+        assertNull(DriveEvents.carEventFrom("android.intent.action.BOOT_COMPLETED"))
+        assertNull(DriveEvents.carEventFrom(""))
+        assertNull(DriveEvents.carEventFrom(null))
+    }
+
     @Test fun connectStartsADriveAndPostsItOpen() {
         val s = DriveEvents.reduce(null, car, car, true, 1_000, home, ::id)
         assertEquals(Drive("d1", 1_000, home), s.open)

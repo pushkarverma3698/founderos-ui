@@ -18,11 +18,8 @@ import kotlin.concurrent.thread
 /** The picked car's Bluetooth connect and disconnect become drives. Locations go to the BFF only. */
 class DriveReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val connected = when (intent.action) {
-            BluetoothDevice.ACTION_ACL_CONNECTED -> true
-            BluetoothDevice.ACTION_ACL_DISCONNECTED -> false
-            else -> return
-        }
+        // Exported receiver: an explicit intent from another app can carry any action, so drop anything but the ACL ones.
+        val connected = DriveEvents.carEventFrom(intent.action) ?: return
         @Suppress("DEPRECATION")
         val address = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)?.address ?: return
         val app = context.applicationContext
