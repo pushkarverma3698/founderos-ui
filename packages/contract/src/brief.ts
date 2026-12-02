@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DriveSummarySchema } from "./journal.js";
 import { CiStateSchema } from "./project.js";
 import { ProofSchema } from "./proof.js";
 
@@ -29,6 +30,8 @@ export const BriefSchema = z.object({
   since: z.string().datetime(),
   generatedAt: z.string().datetime(),
   projects: z.array(BriefProjectSchema),
+  /** What was decided on the last finished drive, one sentence. */
+  drive: DriveSummarySchema.optional(),
 });
 export type Brief = z.infer<typeof BriefSchema>;
 

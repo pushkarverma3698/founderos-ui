@@ -77,6 +77,7 @@ export function Brief() {
         {brief && !empty && (
           <>
             <p className="brief__since" data-testid="brief-since">Since {new Date(brief.since).toLocaleString("en-GB", { weekday: "short", hour: "numeric", minute: "2-digit", hour12: true })}</p>
+            {brief.drive && <p className="brief__since" data-testid="brief-drive">{brief.drive.text}</p>}
             <ul className="brief__list">
               {brief.projects.map((p) => (
                 <li key={p.projectId} className="brief__item" data-testid="brief-project" data-ci={p.ciState}>
