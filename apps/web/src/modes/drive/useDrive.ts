@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BriefSchema, parseIntent, speakable, type Decision } from "@founderos/contract";
+import { BriefSchema, parseIntent, type Decision } from "@founderos/contract";
 import { listen } from "../../voice/listen.js";
 import { url } from "../../base.js";
 import { speak, stopSpeaking } from "../../voice/speak.js";
@@ -46,7 +46,7 @@ export function useDrive() {
       if (!alive()) return;
       setLine(text);
       setPhase("speaking");
-      await speak(speakable(text));
+      await speak(text);
     };
     const hear = async (): Promise<string | undefined> => {
       const s = listen();
