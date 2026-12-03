@@ -7,6 +7,7 @@ import { keysBlocked } from "../../components/paletteModel.js";
 import { url } from "../../base.js";
 import { detailLines, linkHref, swipeChoice } from "./describe.js";
 import { NeedsRows } from "./NeedsRows.js";
+import { AutoBatch } from "./AutoBatch.js";
 import { DetailLine } from "./DetailLine.js";
 import { decideVoice } from "./voiceIntent.js";
 import type { Choice, UndoState, useDecisions } from "./useDecisions.js";
@@ -33,9 +34,16 @@ function UndoBar({ undo, onUndo, onExpire }: { undo: UndoState; onUndo: () => vo
   );
 }
 
-/** Decide mode: one waiting decision in the conversation, three buttons in the answer slot, a 10 s undo. */
-export function Decide({ state, needs = [] }: { state: State; needs?: readonly Need[] }) {
-  const { queue, queued, offline, undo, error, choose, undoLast, clearUndo } = state;
+type Batch = { auto: readonly Need[]; onHold: () => void; onDone: () => void };
+
+/**
+ * Decide mode: one waiting decision in the conversation, three buttons in the answer slot, a 10 s undo.
+ * Decisions the assistant settles itself (`batch.auto`) are not cards: they are one "I'll do these" line he can hold.
+ */
+export function Decide({ state, needs = [], batch }: { state: State; needs?: readonly Need[]; batch?: Batch }) {
+  const { queued, offline, undo, error, choose, undoLast, clearUndo } = state;
+  const autoIds = new Set((batch?.auto ?? []).map((n) => n.id));
+  const queue = state.queue?.filter((d) => !autoIds.has(d.id)) ?? null;
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const start = useRef<{ x: number; y: number } | undefined>(undefined);
@@ -78,6 +86,10 @@ export function Decide({ state, needs = [] }: { state: State; needs?: readonly N
   };
 
   const voice = useVoice(async (said) => {
+    if (batch && batch.auto.length > 0 && /^\s*(stop|hold|wait)\b/i.test(said)) {
+      batch.onHold();
+      return "Held. They are in your queue.";
+    }
     const action = decideVoice(card, parseIntent(said), undo !== undefined, Date.now());
     if (action.kind === "say") return action.text;
     if (action.kind === "undo") await undoLast();
@@ -103,6 +115,7 @@ export function Decide({ state, needs = [] }: { state: State; needs?: readonly N
         {voice.heard && <p className="home__detail" data-testid="heard">You said “{voice.heard}”</p>}
         {(error ?? voice.problem) && <p className="home__detail decide__error" role="alert">{error ?? voice.problem}</p>}
       </section>
+      {batch && <AutoBatch auto={batch.auto} onHold={batch.onHold} onDone={batch.onDone} />}
       <NeedsRows needs={needs} />
       {(queued > 0 || offline) && (
         <p className="home__detail decide__queued" data-testid="queued" role="status">

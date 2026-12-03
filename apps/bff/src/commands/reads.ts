@@ -21,9 +21,11 @@ export const status: Handler<Record<string, never>> = async (deps) => {
 
 /** The needs list is the answer; `decisions` stays for the callers that answer a card by id. The spoken text is the count and the top 3. */
 export const waiting: Handler<Record<string, never>> = async (deps) => {
-  const [{ needs, count }, list] = await Promise.all([listNeeds(deps), deps.decisions.list()]);
+  const [{ needs, count, auto }, list] = await Promise.all([listNeeds(deps), deps.decisions.list()]);
   const { decisions: ds } = DecisionListSchema.parse({ decisions: list.filter((d) => d.status === "waiting") });
-  return fine({ text: spokenNeeds(needs), count, needs, decisions: ds });
+  // Only real decisions are counted. The reversible rest is done from Decide as one batch he can hold, so it is only mentioned here.
+  const more = auto.length ? ` ${auto.length} more I'll do myself when you open Decide.` : "";
+  return fine({ text: `${spokenNeeds(needs)}${more}`, count, needs, auto, decisions: ds });
 };
 
 /** "Is it promoted?": one line per project with a beta branch, the same text on screen and spoken. */
