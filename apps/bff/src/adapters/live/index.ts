@@ -4,7 +4,7 @@ import { IdeaTypeSchema, releaseText, type Brief, type BriefLine, type Decision,
 import { draftIdea, notesFor } from "../../ideas/classify.js";
 import { InvalidInputError, type Adapter, type DecisionAction, type WaitingPr } from "../types.js";
 import { hasDefault } from "../../decision-default.js";
-import { parseDecisionId, toDecision } from "./decisions.js";
+import { fixQuestionsItem, parseDecisionId, toDecision } from "./decisions.js";
 import { createLogOnce, realExec, type Exec, type LogOnce } from "./exec.js";
 import { createAutomerge } from "./automerge.js";
 import { createLogins } from "./logins.js";
@@ -79,13 +79,15 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     const lists = await Promise.all(
       [...new Set(needs.map((n) => n.project))].map(async (project) => {
         const want = new Set(needs.filter((n) => n.project === project).map((n) => n.task));
-        return (await tracker.list(project)).filter((row) => want.has(row.task ?? "") && row.status === "Blocked").map((row) => toDecision(project, row, now()));
+        return (await tracker.list(project)).filter((row) => want.has(row.task ?? "") && row.status === "Blocked").map((row) => ({ project, row, d: toDecision(project, row, now()) }));
       }),
     );
+    const flat = lists.flat();
+    const fix = fixQuestionsItem(flat.filter((x) => !x.d).map((x) => ({ project: x.project, task: x.row.task ?? "", askedAt: new Date(Date.parse(x.row.asked || x.row.updated || "") || now()).toISOString() })));
     const t = now();
     const [stuck, expiring] = await Promise.all([automerge.stuck(t), logins.expiring(t)]);
     const extra = [...stuck, ...expiring].filter((d) => (acked.get(d.id) ?? 0) <= t);
-    const list = [...lists.flat(), ...extra].sort((a, b) => a.askedAt.localeCompare(b.askedAt));
+    const list = [...flat.flatMap((x) => (x.d ? [x.d] : [])), ...(fix && (acked.get(fix.id) ?? 0) <= t ? [fix] : []), ...extra].sort((a, b) => a.askedAt.localeCompare(b.askedAt));
     lastWaiting = { at: now(), list };
     return list;
   }

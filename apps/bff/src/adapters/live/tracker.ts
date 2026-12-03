@@ -21,7 +21,9 @@ export function createTracker(exec: Exec) {
       const out: Waiting[] = [];
       for (const line of parseJson(await exec("tracker", ["needs", "--json"]))) {
         const m = typeof line === "string" ? /^(\S+) (T-\d+) \|/.exec(line) : null;
-        if (m?.[1] && m[2]) out.push({ project: m[1], task: m[2] });
+        // Rows waiting on someone else ("needs stakeholder:") are not his questions and never reach Decide.
+        const who = typeof line === "string" ? /\| needs (\w+):/.exec(line)?.[1]?.toLowerCase() : undefined;
+        if (m?.[1] && m[2] && (who === undefined || who === "founder")) out.push({ project: m[1], task: m[2] });
       }
       return out;
     },

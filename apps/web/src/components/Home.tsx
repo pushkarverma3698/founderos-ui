@@ -14,8 +14,8 @@ import "./home-ask.css";
 export function Home({ metrics, status, waiting }: { metrics: Metrics | null; status: BffStatus; waiting?: number | null }) {
   const down = status === "down" && !metrics;
   const title = metrics ? headline(waiting ?? metrics.waiting) : down ? "Can't reach the backend." : "Checking in.";
-  const { ask, last } = useAsk();
-  const voice = useVoice(ask);
+  const { ask, last, hasPending } = useAsk();
+  const voice = useVoice(ask, hasPending);
   const [typed, setTyped] = useState("");
   const [typing, setTyping] = useState(false);
 
@@ -23,12 +23,16 @@ export function Home({ metrics, status, waiting }: { metrics: Metrics | null; st
     const said = typed.trim();
     if (!said || typing) return;
     setTyped("");
+    voice.hush(); // typing takes over from any spoken turn, including an auto-listen for a yes or no
     setTyping(true);
+    let reply: string | void;
     try {
-      await voice.say(await ask(said));
+      reply = await ask(said);
     } finally {
       setTyping(false);
     }
+    // The reply is spoken (and may listen for a yes) without holding the text box.
+    void voice.say(reply ?? "");
   };
   const state = typing ? "thinking" : voice.state;
 

@@ -39,7 +39,7 @@ export function classify({ command, prBase, decision }: PolicyInput): Verdict {
   if (command === "take-default" || command === "answer") {
     if (!decision) return ask("missing");
     if (decision.kind === "login") return ask("access");
-    if (decision.kind === "stuck-pr") return ask("missing");
+    if (decision.kind === "stuck-pr" || decision.kind === "fix-questions") return ask("missing");
     const why = BY_REASON[decision.reason];
     if (why) return ask(why);
     if (!decision.reversible) return ask("irreversible");
