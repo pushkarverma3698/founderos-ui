@@ -10,6 +10,7 @@ import android.app.AlertDialog
 import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -48,6 +49,9 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         // A geo: link (the park spot) opens the phone's own map app; the page itself stays in the WebView.
+        voice?.destroy()
+        voice = VoiceBridge(this, web).also { web.addJavascriptInterface(it, "FounderOSVoice") }
+        web.webChromeClient = WebChromeClient()
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
                 if (request.url.scheme != "geo") return false
@@ -72,6 +76,12 @@ class MainActivity : Activity() {
     }
 
     private lateinit var carButton: Button
+    private var voice: VoiceBridge? = null
+
+    override fun onDestroy() {
+        voice?.destroy()
+        super.onDestroy()
+    }
 
     private fun refreshCarButton() {
         val name = Settings.carName(this)
@@ -89,6 +99,10 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == VoiceBridge.REQ_MIC) {
+            voice?.onMicResult(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            return
+        }
         if (requestCode != REQ_DRIVE && requestCode != REQ_BACKGROUND) return
         // Android 11+ wants "all the time" location as its own request, after the while-in-use one.
         val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
