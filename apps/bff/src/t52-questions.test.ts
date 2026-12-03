@@ -28,7 +28,7 @@ const LISTS: Record<string, unknown[]> = {
   ],
 };
 
-function setup() {
+function setup(pollMs?: number) {
   const fake = createFakeExec();
   const writes: string[][] = [];
   const exec: typeof fake.exec = async (f, a) => {
@@ -40,7 +40,7 @@ function setup() {
     }
     return fake.exec(f, a);
   };
-  const adapter = createLiveAdapter({ exec, now: () => NOW, logOnce: () => undefined });
+  const adapter = createLiveAdapter({ exec, now: () => NOW, logOnce: () => undefined, pollMs, ciPollMs: 3_600_000, releasePollMs: 3_600_000 });
   return { adapter, writes, app: createApp(adapter, createDecisionService(adapter, { holdMs: 5 })) };
 }
 const list = async (app: ReturnType<typeof setup>["app"]) => DecisionListSchema.parse(await (await app.request("/api/decisions")).json()).decisions;
@@ -74,7 +74,7 @@ describe("T-52: every row of his shows in Decide", () => {
 
 describe("T-52: a new row pushes once", () => {
   it("the poll emits decision.new once per row, and the router queues a repeat of the same id once", async () => {
-    const { adapter } = setup();
+    const { adapter } = setup(10);
     const events: Event[] = [];
     // The live adapter primes on its first poll; rows that appear after it are the new ones.
     const lists = LISTS.orbit as unknown[];
@@ -82,10 +82,11 @@ describe("T-52: a new row pushes once", () => {
     await new Promise((r) => setTimeout(r, 30));
     lists.push(row("T-9", { blocker: "needs founder: Pick a colour?", default: "Blue" }));
     NEEDS.push("orbit T-9 | 0d | New | needs founder: Pick a colour? | default: Blue");
-    await adapter.listDecisions();
+    await new Promise((r) => setTimeout(r, 60));
     unsub();
     const router = createPushRouter({ subs: { list: () => [], remove: () => undefined, add: () => undefined } as never, telegram: { send: async () => undefined } as never });
     const fresh = events.filter((e) => e.type === "decision.new");
+    expect(fresh.map((e) => (e.type === "decision.new" ? e.decision.id : ""))).toEqual(["orbit:T-9"]);
     for (const e of fresh) router.ingest(e);
     for (const e of fresh) expect(router.ingest(e)).toBe(false);
     NEEDS.pop();
