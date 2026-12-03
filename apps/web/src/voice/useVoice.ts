@@ -1,3 +1,4 @@
+import { toSpeech } from "@founderos/contract";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OrbState } from "../components/orbState.js";
 import { canListen, listen, type Listening } from "./listen.js";
@@ -20,7 +21,7 @@ export function useVoice(onHeard: (transcript: string) => Promise<string | void>
   const say = useCallback(async (text: string) => {
     const mine = ++run.current;
     setState("speaking");
-    await speak(text);
+    await speak(toSpeech(text));
     if (run.current === mine) setState("idle");
   }, []);
 
