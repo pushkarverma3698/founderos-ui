@@ -4,7 +4,8 @@
 .decide__slot { display: flex; gap: 8px; }
 .decide__slot form { display: flex; gap: 8px; width: 100%; }
 .decide__slot button,
-.decide__undo button {
+.decide__undo button,
+.decide__auto button {
   flex: 1;
   min-height: 56px;
   border-radius: var(--r-pill);
@@ -50,4 +51,4 @@
 .decide__needs li { display: grid; gap: 0.15rem; font-size: 0.9rem; opacity: 0.9; }
 .decide__needs a, .decide__needs em { justify-self: start; }
 .decide__auto { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 1rem auto 0; padding: 0 1rem; max-width: 36rem; font-size: 0.9rem; }
-.decide__auto button { flex: none; }
+.decide__auto button { flex: none; min-height: 44px; padding: 0 18px; }
