@@ -1,4 +1,4 @@
-/** Speech in through the browser's own SpeechRecognition (en-IN, then en-US). No cloud speech-to-text, no key. */
+/** Speech in through the Android app's native bridge when present, else the browser's own SpeechRecognition (en-IN, then en-US). No cloud speech-to-text, no key. */
 type Result = { isFinal: boolean; 0: { transcript: string } };
 type RecognitionEvent = { results: { length: number; [i: number]: Result } };
 export type Recognition = {
@@ -12,6 +12,7 @@ export type Recognition = {
   stop(): void;
   abort(): void;
 };
+import { BridgeRecognition, nativeVoice } from "./bridge.js";
 type Ctor = new () => Recognition;
 type Host = { SpeechRecognition?: Ctor; webkitSpeechRecognition?: Ctor };
 
@@ -21,6 +22,7 @@ const QUIET = new Set(["no-speech", "aborted"]);
 
 function ctor(): Ctor | undefined {
   if (typeof window === "undefined") return undefined;
+  if (nativeVoice()) return BridgeRecognition; // the Android app's native speech wins where the WebView has none
   const w = window as Window & Host;
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }
