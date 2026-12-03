@@ -66,13 +66,17 @@ export async function converse(d: Deps, opening?: string): Promise<void> {
     d.setState("listening");
     if (first) d.setProblem(undefined);
     first = false;
+    let failed = false;
     const done = s.done.catch((err: unknown) => {
+      failed = true;
       d.setProblem(err instanceof Error && err.message === "not-allowed" ? "The mic is blocked." : "The mic isn't working.");
       return "";
     });
     const said = await capped(done, LISTEN_CAP_MS, () => s.cancel(), "");
     if (!d.alive()) return;
     d.setSession(undefined);
+    // A mic that failed is not silence: show the problem, don't say "I didn't catch that" or try again.
+    if (failed) return idle();
 
     if (!said) {
       if (retryLeft-- <= 0) return idle();
