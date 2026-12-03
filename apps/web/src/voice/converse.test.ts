@@ -70,6 +70,22 @@ describe("converse", () => {
     expect(r.handled).toEqual(["yes"]);
   });
 
+  it("a blocked mic shows the problem and does not say I didn't catch that or listen again", async () => {
+    const r = rig([], [], []);
+    let listens = 0;
+    const problems: (string | undefined)[] = [];
+    r.d.setProblem = (p) => void problems.push(p);
+    r.d.listen = () => {
+      listens++;
+      return { done: Promise.reject(new Error("not-allowed")), stop: () => {}, cancel: () => {} };
+    };
+    await converse(r.d);
+    expect(listens).toBe(1);
+    expect(r.spoken).toEqual([]);
+    expect(problems.at(-1)).toBe("The mic is blocked.");
+    expect(r.states.at(-1)).toBe("idle");
+  });
+
   describe("time caps", () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
