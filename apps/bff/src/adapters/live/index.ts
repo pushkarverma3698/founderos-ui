@@ -21,6 +21,7 @@ const SEEN_RUNS_CAP = 500;
 const CI_POLL_MS = 2 * 60_000; // 5 repos x 30 polls an hour = 150 gh calls
 const RELEASE_POLL_MS = 15 * 60_000; // 5 repos x 5 polls an hour x 3-4 calls = 100 gh calls; the timer is on its own, not the 30 s tick
 const ACK_MS = 24 * 60 * 60_000;
+const WAITING_FRESH_MS = 60_000; // two missed 30 s polls and a read asks the tracker itself
 
 export type LiveOptions = { exec?: Exec; readText?: ReadText; readDeployed?: ReadDeployed; deployedFiles?: Record<string, string>; now?: () => number; pollMs?: number; ciPollMs?: number; releasePollMs?: number; logOnce?: LogOnce };
 
@@ -72,22 +73,29 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     for (const p of await tracker.projects().catch(() => [])) if (p.base !== "main") await refreshRelease(p.repo, nextRun);
   }
 
+  /** `tracker needs` takes ~4 s and each `tracker list` ~0.7 s on the VPS, so the per-project lists run in parallel. */
   async function waiting(): Promise<Decision[]> {
     const needs = await tracker.needs();
-    const out: Decision[] = [];
-    for (const project of new Set(needs.map((n) => n.project))) {
-      const want = new Set(needs.filter((n) => n.project === project).map((n) => n.task));
-      for (const row of await tracker.list(project)) {
-        if (want.has(row.task ?? "") && row.status === "Blocked") out.push(toDecision(project, row, now()));
-      }
-    }
+    const lists = await Promise.all(
+      [...new Set(needs.map((n) => n.project))].map(async (project) => {
+        const want = new Set(needs.filter((n) => n.project === project).map((n) => n.task));
+        return (await tracker.list(project)).filter((row) => want.has(row.task ?? "") && row.status === "Blocked").map((row) => toDecision(project, row, now()));
+      }),
+    );
     const t = now();
-    const extra = [...(await automerge.stuck(t)), ...(await logins.expiring(t))].filter((d) => (acked.get(d.id) ?? 0) <= t);
-    return [...out, ...extra].sort((a, b) => a.askedAt.localeCompare(b.askedAt));
+    const [stuck, expiring] = await Promise.all([automerge.stuck(t), logins.expiring(t)]);
+    const extra = [...stuck, ...expiring].filter((d) => (acked.get(d.id) ?? 0) <= t);
+    const list = [...lists.flat(), ...extra].sort((a, b) => a.askedAt.localeCompare(b.askedAt));
+    lastWaiting = { at: now(), list };
+    return list;
   }
+  // The 30 s poll keeps this fresh, so opening Decide answers at once. Any write clears it: the next read sees the write.
+  let lastWaiting: { at: number; list: Decision[] } | undefined;
+  const cachedWaiting = async (): Promise<Decision[]> =>
+    lastWaiting && now() - lastWaiting.at < WAITING_FRESH_MS ? lastWaiting.list.filter((d) => (acked.get(d.id) ?? 0) <= now()) : waiting();
 
   const listDecisions = async (): Promise<Decision[]> => {
-    const open = await waiting();
+    const open = await cachedWaiting();
     const ids = new Set(open.map((d) => d.id));
     return [...open, ...[...applied.values()].filter((d) => !ids.has(d.id))];
   };
@@ -232,6 +240,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
         // Nothing to write: the PR or the login is fixed by hand. Taking the default or answering says "I'll do it" and hides the item for a day; it returns if still true.
         acked.set(id, now() + ACK_MS);
         applied.set(id, { ...d, status: "done" });
+        lastWaiting = undefined;
         return;
       }
       if (!ref || !d) throw new Error(`no waiting tracker row for ${id}`);
@@ -242,6 +251,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
         await tracker.unblock(ref.project, ref.task, { note: action.text });
       }
       applied.set(id, { ...d, status: "done" });
+      lastWaiting = undefined;
     },
     async prHead(projectId: string, pr: number): Promise<string> {
       const repo = await repoOf(projectId);

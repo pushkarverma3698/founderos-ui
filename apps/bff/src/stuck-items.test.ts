@@ -43,9 +43,11 @@ describe("stuck PRs from the pr-automerge journal", () => {
   });
 
   it("an item disappears when its PR merges or closes", async () => {
-    const { adapter, state } = setup();
+    let t = NOW;
+    const { adapter, state } = setup({ now: () => t });
     expect((await extra(adapter)).some((d) => d.id === "pr-harbor-65")).toBe(true);
     state.journal += "2026-12-02T01:57:00+0000 host pr-automerge[1]: pr-automerge: acme/harbor#65: merged (--merge --match-head-commit abc)\n";
+    t += 61_000; // past the 60 s the last read stays fresh
     expect((await extra(adapter)).some((d) => d.id === "pr-harbor-65")).toBe(false);
     // closed: no line for it in the last 2.5 h
     const later = setup({ now: () => NOW + 3 * 3_600_000 });
