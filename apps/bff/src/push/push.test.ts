@@ -54,22 +54,38 @@ describe("digest", () => {
 });
 
 describe("push router", () => {
-  it("batches to one push per 10 minutes with a one-line digest", async () => {
+  it("batches red CI to one push per 10 minutes with a one-line digest", async () => {
     const { router, sent } = setup();
-    router.ingest(decision("d1"));
+    router.ingest(red(6));
     await router.tick(T0);
     expect(sent).toHaveLength(1);
-    router.ingest(decision("d2"));
-    router.ingest(decision("d3"));
     router.ingest(red(7));
+    router.ingest(red(8));
     await router.tick(T0 + 5 * MIN);
     expect(sent).toHaveLength(1); // held back
     await router.tick(T0 + 10 * MIN);
     expect(sent).toHaveLength(2);
-    expect(sent[1]!.body).toBe("2 decisions waiting, CI red on #7 Fix login");
+    expect(sent[1]!.body).toBe("CI red on 2 PRs");
     expect(sent[1]!.body).not.toContain("\n");
-    expect(sent[1]!.url).toBe("/decide");
     await router.tick(T0 + 25 * MIN);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("T-52: a decision right after a push is pushed within 5 minutes, as one push for the burst", async () => {
+    const { router, sent } = setup();
+    router.ingest(decision("d1"));
+    await router.tick(T0);
+    expect(sent).toHaveLength(1); // the events really ran
+    router.ingest(decision("d2"));
+    router.ingest(decision("d3"));
+    router.ingest(red(7));
+    await router.tick(T0 + 2 * MIN);
+    expect(sent).toHaveLength(1); // still inside the window: no burst
+    await router.tick(T0 + 4.5 * MIN); // 30 s poll + 3 min window + 1 min tick, worst case
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.body).toBe("2 decisions waiting, CI red on #7 Fix login");
+    expect(sent[1]!.url).toBe("/decide");
+    await router.tick(T0 + 9 * MIN);
     expect(sent).toHaveLength(2);
   });
 

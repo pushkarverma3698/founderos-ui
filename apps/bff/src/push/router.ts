@@ -6,6 +6,11 @@ import { createJsonFile } from "./store.js";
 import type { TelegramRunner } from "./telegram.js";
 
 export const BATCH_MS = 10 * 60_000;
+/**
+ * A pending decision waits at most this long behind the last push. Worst case from the row appearing in `tracker needs`:
+ * 30 s adapter poll + 3 min window + 60 s router tick = 4.5 min, under the 5 min promise. CI red keeps BATCH_MS.
+ */
+export const DECISION_BATCH_MS = 3 * 60_000;
 export const FALLBACK_MS = 30 * 60_000;
 
 type Kind = "decision" | "ci";
@@ -33,6 +38,7 @@ export type RouterOptions = {
   file?: string;
   now?: () => number;
   batchMs?: number;
+  decisionBatchMs?: number;
   fallbackMs?: number;
 };
 
@@ -71,6 +77,7 @@ export function digest(entries: [string, Row][]): PushPayload {
 export function createPushRouter(opts: RouterOptions): PushRouter {
   const now = opts.now ?? Date.now;
   const batchMs = opts.batchMs ?? BATCH_MS;
+  const decisionBatchMs = opts.decisionBatchMs ?? DECISION_BATCH_MS;
   const fallbackMs = opts.fallbackMs ?? FALLBACK_MS;
   const file = createJsonFile<Log>(opts.file, () => ({ rows: {} }), "push-log");
   let busy: Promise<void> = Promise.resolve();
@@ -81,7 +88,8 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
     const log = file.get();
     const rows = Object.entries(log.rows);
     const pending = rows.filter(([, r]) => r.pushedAt === undefined);
-    if (pending.length > 0 && (log.lastPushAt === undefined || at - log.lastPushAt >= batchMs)) {
+    const window = pending.some(([, r]) => r.kind === "decision") ? decisionBatchMs : batchMs;
+    if (pending.length > 0 && (log.lastPushAt === undefined || at - log.lastPushAt >= window)) {
       const payload = digest(pending);
       let delivered = false;
       if (opts.sender) {
