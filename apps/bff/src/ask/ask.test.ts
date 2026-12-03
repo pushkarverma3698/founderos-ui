@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
 import { createMockAdapter } from "../adapters/mock.js";
 import type { Exec } from "../adapters/live/exec.js";
-import { createClaudeAsk, FAILED, STARTED, TOO_SLOW, type Launch, type Notify } from "./claude.js";
+import { claudeBin, createClaudeAsk, FAILED, STARTED, TOO_SLOW, type Launch, type Notify } from "./claude.js";
 import { ALLOWED_TOOLS, buildPrompt, claudeArgs, DISALLOWED_TOOLS } from "./flags.js";
 import { limitSentences, parseEnvelope } from "./reply.js";
 
@@ -41,6 +41,29 @@ describe("reply parsing", () => {
     expect(parseEnvelope(JSON.stringify({ structured_output: { say: "Yo." } }))).toEqual({ say: "Yo." });
     expect(parseEnvelope(JSON.stringify({ result: "Plain words." }))).toEqual({ say: "Plain words." });
     expect(parseEnvelope(JSON.stringify({ is_error: true, result: "x" }))).toBeUndefined();
+  });
+});
+
+describe("claudeBin", () => {
+  it("prefers CLAUDE_BIN, then ~/.local/bin/claude when it exists, then PATH", () => {
+    expect(claudeBin({ CLAUDE_BIN: "/x/claude", HOME: "/h" }, () => true)).toBe("/x/claude");
+    expect(claudeBin({ HOME: "/h" }, (p) => p === "/h/.local/bin/claude")).toBe("/h/.local/bin/claude");
+    expect(claudeBin({ HOME: "/h" }, () => false)).toBe("claude");
+    expect(claudeBin({}, () => true)).toBe("claude");
+  });
+  it("runs the resolved binary, not a bare claude", async () => {
+    const exec = vi.fn<Exec>(async () => envelope({ say: "Hi." }));
+    const ask = createClaudeAsk({ exec, launch: vi.fn(), notify: vi.fn(), bin: claudeBin({ HOME: "/h" }, () => true) });
+    await ask({ text: "hi", history: [] });
+    expect(exec.mock.calls[0]![0]).toBe("/h/.local/bin/claude");
+  });
+  it("logs why a spawn failed instead of swallowing it", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const exec = vi.fn<Exec>(async () => { throw Object.assign(new Error("spawn claude ENOENT"), { code: "ENOENT" }); });
+    const ask = createClaudeAsk({ exec, launch: vi.fn(), notify: vi.fn() });
+    expect((await ask({ text: "hi", history: [] })).say).toBe(FAILED);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("ENOENT"));
+    err.mockRestore();
   });
 });
 

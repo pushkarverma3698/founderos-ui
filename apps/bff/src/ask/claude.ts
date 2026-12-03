@@ -23,6 +23,16 @@ export const realLaunch: Launch = (file, args, done) => {
   child.unref();
 };
 
+/**
+ * The claude CLI installs itself into ~/.local/bin, which systemd's PATH does not include, so a bare "claude" fails at spawn on
+ * the VPS. CLAUDE_BIN wins, then the user's install, then PATH.
+ */
+export function claudeBin(env: Record<string, string | undefined>, exists: (path: string) => boolean): string {
+  if (env.CLAUDE_BIN) return env.CLAUDE_BIN;
+  const local = env.HOME ? `${env.HOME}/.local/bin/claude` : undefined;
+  return local && exists(local) ? local : "claude";
+}
+
 export type ClaudeAskDeps = { exec: Exec; launch: Launch; notify: Notify; timeoutMs?: number; bin?: string };
 
 /**
@@ -38,10 +48,14 @@ export function createClaudeAsk(deps: ClaudeAskDeps): AskFn {
       stdout = await deps.exec(bin, claudeArgs(buildPrompt(text, history, waitingOn)), { timeoutMs: deps.timeoutMs ?? ASK_TIMEOUT_MS });
     } catch (err) {
       // allow-failopen: a timeout or a crashed claude becomes a spoken apology; the orb never goes silent
+      console.error(`ask: claude failed: ${String((err as Error).message ?? err).split("\n")[0]}`);
       return { say: (err as { killed?: boolean }).killed ? TOO_SLOW : FAILED };
     }
     const reply = parseEnvelope(stdout);
-    if (!reply) return { say: FAILED };
+    if (!reply) {
+      console.error(`ask: claude reply did not parse: ${stdout.slice(0, 200)}`);
+      return { say: FAILED };
+    }
     if (reply.background) {
       const task = reply.background;
       const prompt = `${buildPrompt(task, [])}\n\nDo this now. When finished, say in one sentence what you did or found.`;
