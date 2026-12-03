@@ -114,8 +114,14 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     if (!(await tracker.projects()).some((p) => p.project === id)) throw new InvalidInputError(`unknown project ${id}`);
   }
 
+  /** Claude names a project the way he does: the tracker id, owner/repo or the bare repo, any case. */
   async function repoOf(id: string): Promise<string> {
-    const p = (await tracker.projects()).find((x) => x.project === id);
+    const want = id.trim().toLowerCase();
+    const all = await tracker.projects();
+    const p =
+      all.find((x) => x.project === id) ??
+      all.find((x) => x.project.toLowerCase() === want || x.repo.toLowerCase() === want) ??
+      all.find((x) => x.repo.toLowerCase().split("/")[1] === want);
     if (!p) throw new InvalidInputError(`unknown project ${id}`);
     return p.repo;
   }
