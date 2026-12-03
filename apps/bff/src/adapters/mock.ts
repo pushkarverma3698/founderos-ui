@@ -131,6 +131,11 @@ export function createMockAdapter(opts: MockOptions = {}): Adapter {
       if (!projects.some((p) => p.id === projectId)) throw new InvalidInputError(`unknown project ${projectId}`);
       return `mock${pr.toString(16).padStart(8, "0")}`;
     },
+    /** Invented: lantern's PR 44 is the promotion PR to main (as in its mock release); every other PR targets beta. */
+    async prInfo(projectId: string, pr: number) {
+      if (!projects.some((p) => p.id === projectId)) throw new InvalidInputError(`unknown project ${projectId}`);
+      return { headSha: `mock${pr.toString(16).padStart(8, "0")}`, base: projectId === "lantern" && pr === 44 ? "main" : "beta" };
+    },
     async mergePr(projectId: string, pr: number, headSha: string) {
       if (!projects.some((p) => p.id === projectId)) throw new InvalidInputError(`unknown project ${projectId}`);
       if (headSha !== `mock${pr.toString(16).padStart(8, "0")}`) throw new InvalidInputError("the PR head moved");

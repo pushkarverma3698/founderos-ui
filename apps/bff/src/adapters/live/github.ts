@@ -50,6 +50,12 @@ export function createGithub(exec: Exec, logOnce: LogOnce, client: GhClient = cr
       if (!isRecord(body) || !isRecord(body.head) || typeof body.head.sha !== "string") throw new Error(`gh: no head for ${repo}#${pr}`);
       return body.head.sha;
     },
+    /** Head sha and base branch from the same read as prHead. Throws when the PR cannot be read. */
+    async prRefs(repo: string, pr: number): Promise<{ headSha: string; base: string }> {
+      const body = await client.live(`repos/${repo}/pulls/${pr}`);
+      if (!isRecord(body) || !isRecord(body.head) || typeof body.head.sha !== "string" || !isRecord(body.base) || typeof body.base.ref !== "string") throw new Error(`gh: no head or base for ${repo}#${pr}`);
+      return { headSha: body.head.sha, base: body.base.ref };
+    },
     /** A merge commit (never squash), only at the head he heard read back: GitHub refuses if it moved. Returns the merge commit sha. */
     async merge(repo: string, pr: number, headSha: string): Promise<string> {
       await exec("gh", ["pr", "merge", String(pr), "-R", repo, "--merge", "--match-head-commit", headSha]);
