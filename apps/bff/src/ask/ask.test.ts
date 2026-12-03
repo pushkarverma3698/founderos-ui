@@ -105,16 +105,16 @@ describe("POST /api/ask", () => {
     const history = Array.from({ length: 7 }, () => ({ role: "user", text: "a" }));
     expect((await post(app, { text: "x", history })).status).toBe(400);
   });
-  it("turns a confirm into a tier 2-3 card and runs nothing", async () => {
-    const body = (await (await post(createApp(createMockAdapter()), { text: "merge it" })).json()) as { card?: { cardId: string; card: { commandId: string; tier: number } } };
+  it("turns a risky confirm (a merge to main) into a tier 3 card and runs nothing", async () => {
+    const body = (await (await post(createApp(createMockAdapter()), { text: "promote lantern" })).json()) as { card?: { cardId: string; card: { commandId: string; tier: number } } };
     expect(body.card?.card.commandId).toBe("merge-pr");
     expect(body.card?.card.tier).toBe(3);
     expect(body.card?.cardId).toBeTruthy();
   });
-  it("drops a confirm for a command that would run on the spot", async () => {
+  it("runs a reversible confirm on the spot and says what it did, with no card", async () => {
     const ask = async () => ({ say: "Done.", confirm: { commandId: "build-now", args: { projectId: "lantern" }, summary: "x" } });
     const body = (await (await post(createApp(createMockAdapter(), undefined, { ask }), { text: "go" })).json()) as { text: string; card?: unknown };
     expect(body.card).toBeUndefined();
-    expect(body.text).toContain("couldn't set that up");
+    expect(body.text).toBe("Started a build on lantern.");
   });
 });

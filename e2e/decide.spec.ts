@@ -57,6 +57,7 @@ test("decide: a gated row says why and ignores swipes", async ({ page }) => {
 
 test("decide: swipe right takes the default on an ordinary row", async ({ page }) => {
   await page.goto("/decide");
+  await page.getByTestId("auto-hold").click(); // ordinary rows are the assistant's batch until he holds it
   for (let i = 0; i < 12; i++) {
     if (!/This /.test(await page.getByTestId("card-why").innerText())) break;
     await page.getByTestId("later").click();

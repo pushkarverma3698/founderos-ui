@@ -267,7 +267,15 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
         throw new InvalidInputError(`I can't find PR ${pr} on ${projectId}`);
       }
     },
-    /** Runs only from a card he said yes to. Green CI at the pinned head first: the founder's merge rule, not a prompt. */
+    async prInfo(projectId: string, pr: number) {
+      const repo = await repoOf(projectId);
+      try {
+        return await github.prRefs(repo, pr);
+      } catch {
+        throw new InvalidInputError(`I can't find PR ${pr} on ${projectId}`);
+      }
+    },
+    /** Runs from a card he said yes to, or straight from Ask when the policy says act (a merge to beta). Green CI at the pinned head first: the founder's merge rule, not a prompt. */
     async mergePr(projectId: string, pr: number, headSha: string) {
       const repo = await repoOf(projectId);
       const state = await github.ciState(repo, headSha);

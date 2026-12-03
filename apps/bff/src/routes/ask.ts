@@ -1,13 +1,12 @@
 import { Hono } from "hono";
-import { AskReplySchema, AskRequestSchema, CommandIdSchema, tierOf, type AskReply } from "@founderos/contract";
+import { AskReplySchema, AskRequestSchema, type AskReply } from "@founderos/contract";
+import { actOrAsk } from "../commands/act.js";
 import { confirmCard } from "../commands/confirm.js";
-import { runCommand } from "../commands/registry.js";
 import type { Deps } from "./deps.js";
 
-const NO_CARD = " I couldn't set that up as a confirmation.";
-
 /**
- * POST /api/ask: any line of talk goes to Claude. A tier 2-3 proposal becomes a card that is read back to him.
+ * POST /api/ask: any line of talk goes to Claude. Its proposal goes through `actOrAsk`: reversible work runs at once and is
+ * reported in one line; money, sends, main and the rest of the founder's list become a card read back to him.
  * His next line answers it: Claude's `answer: "yes"` runs the card through the same checks as a tap (single use, his own card,
  * pinned PR head, expiry), "no" drops it. Claude never runs it; it only says what he said.
  */
@@ -27,22 +26,10 @@ export function askRoutes(deps: Deps): Hono {
     }
     if (waiting && out.answer === "no") deps.cards.take(waiting.id);
 
-    const reply: AskReply = { text: out.say };
-    if (out.confirm) {
-      const id = CommandIdSchema.safeParse(out.confirm.commandId);
-      // Tier 0-1 commands run on the spot, so only tier 2-3 may pass: those only ever become a card.
-      if (!id.success || tierOf(id.data) < 2) reply.text += NO_CARD;
-      else {
-        const made = await runCommand(deps, { id: id.data, args: out.confirm.args, channel: "text" }, Date.now, user);
-        if (made.ok && made.result.status === "needs_tap" && made.result.cardId) reply.card = { card: made.result.card, cardId: made.result.cardId };
-        else {
-          // His "Yes?" would run nothing, so the read-back goes and the real reason is spoken instead.
-          const why = made.ok ? `no card for ${id.data}` : made.error;
-          console.error(`ask: no card for ${id.data} ${JSON.stringify(out.confirm.args)}: ${why}`);
-          reply.text = `I couldn't set that up as a confirmation: ${why}. Nothing will run on a yes.`;
-        }
-      }
-    } else if (waiting && !out.answer) reply.card = { card: waiting.card, cardId: waiting.id }; // still waiting: keep it on screen and in play
+    let reply: AskReply = { text: out.say };
+    const acted = out.confirm ? await actOrAsk(deps, out.confirm, user) : undefined;
+    if (acted) reply = acted;
+    else if (waiting && !out.answer) reply.card = { card: waiting.card, cardId: waiting.id }; // still waiting: keep it on screen and in play
     return c.json(AskReplySchema.parse(reply));
   });
   return r;
