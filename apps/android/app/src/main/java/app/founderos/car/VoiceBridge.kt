@@ -28,12 +28,16 @@ class VoiceBridge(private val activity: Activity, private val web: WebView) {
     private var waitingPermission: Pair<String, String>? = null
     private var activeListen: String? = null
 
+    /** Main thread only (reads web.url). The bridge serves the app's own pages, never an outside page the WebView navigated to. */
+    private fun trusted(): Boolean = VoiceEvent.sameOrigin(web.url, Settings.bffUrl(activity))
+
     private fun emit(id: String, type: String, text: String? = null, error: String? = null) {
-        activity.runOnUiThread { web.evaluateJavascript(VoiceEvent.script(id, type, text, error), null) }
+        activity.runOnUiThread { if (trusted()) web.evaluateJavascript(VoiceEvent.script(id, type, text, error), null) }
     }
 
     @JavascriptInterface
     fun startListening(id: String, lang: String) = activity.runOnUiThread {
+        if (!trusted()) return@runOnUiThread
         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             beginListen(id, lang)
         } else {
@@ -94,7 +98,7 @@ class VoiceBridge(private val activity: Activity, private val web: WebView) {
 
     @JavascriptInterface
     fun speak(id: String, text: String, lang: String) {
-        activity.runOnUiThread { speakOnMain(id, text, lang) }
+        activity.runOnUiThread { if (trusted()) speakOnMain(id, text, lang) }
     }
 
     private fun speakOnMain(id: String, text: String, lang: String) {

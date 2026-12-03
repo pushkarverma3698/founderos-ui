@@ -2,6 +2,23 @@ package app.founderos.car
 
 /** What native speech tells the page. Pure, so the escaping that keeps a transcript from becoming code is unit-tested. */
 object VoiceEvent {
+    /**
+     * True when `pageUrl` is on the same scheme, host and port as the BFF. The WebView follows ordinary links in place, so the
+     * mic and the transcripts are only for the app's own pages, never for an outside page opened from it.
+     */
+    fun sameOrigin(pageUrl: String?, bffUrl: String): Boolean {
+        if (pageUrl.isNullOrBlank()) return false
+        return try {
+            val a = java.net.URI(pageUrl)
+            val b = java.net.URI(bffUrl)
+            fun port(u: java.net.URI): Int = if (u.port != -1) u.port else when (u.scheme?.lowercase()) { "https" -> 443; "http" -> 80; else -> -1 }
+            a.scheme != null && a.host != null &&
+                a.scheme.equals(b.scheme, ignoreCase = true) && a.host.equals(b.host, ignoreCase = true) && port(a) == port(b)
+        } catch (e: java.net.URISyntaxException) {
+            false
+        }
+    }
+
     /** A JSON string literal, which is also a valid JS string literal (U+2028/2029 and `<` are escaped too). */
     fun quote(s: String): String = buildString {
         append('"')

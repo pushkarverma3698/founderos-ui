@@ -36,4 +36,16 @@ class VoiceEventTest {
         assertEquals("language-not-supported", VoiceEvent.errorName(12))
         assertEquals("error", VoiceEvent.errorName(99))
     }
+
+    @Test fun onlyTheAppsOwnPagesGetTheMic() {
+        val bff = "http://founderos.example.ts.net:8790"
+        assertTrue(VoiceEvent.sameOrigin("http://founderos.example.ts.net:8790/ask?x=1", bff))
+        assertTrue(VoiceEvent.sameOrigin("https://app.example.org/", "https://app.example.org"))
+        assertFalse(VoiceEvent.sameOrigin("https://github.com/x/y/pull/1", bff))
+        assertFalse(VoiceEvent.sameOrigin("http://founderos.example.ts.net:9999/", bff))
+        assertFalse(VoiceEvent.sameOrigin("https://founderos.example.ts.net:8790/", bff))
+        assertFalse(VoiceEvent.sameOrigin("http://founderos.example.ts.net.evil.org:8790/", bff))
+        assertFalse(VoiceEvent.sameOrigin(null, bff))
+        assertFalse(VoiceEvent.sameOrigin("not a url", bff))
+    }
 }
