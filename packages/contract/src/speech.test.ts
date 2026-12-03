@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toSpeech } from "./speech.js";
+import { speakable, toSpeech } from "./speech.js";
 
 describe("toSpeech", () => {
   it("drops parenthesised tracker ids", () => {
@@ -19,5 +19,14 @@ describe("toSpeech", () => {
   });
   it("leaves short plain text alone", () => {
     expect(toSpeech("Nothing needs you today.")).toBe("Nothing needs you today.");
+  });
+  it("keeps the sentence end after a trailing link", () => {
+    expect(toSpeech("Open https://x.io/a. Then merge it. Then rest.")).toBe("Open. Then merge it.");
+  });
+});
+
+describe("speakable", () => {
+  it("drops ids and links but keeps every sentence", () => {
+    expect(speakable("One (founderos-ui T-5). Two. Three see https://x.io/p. Four.")).toBe("One. Two. Three see. Four.");
   });
 });
