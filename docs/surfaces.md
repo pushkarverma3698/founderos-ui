@@ -55,6 +55,8 @@ Each thing he can do is a **command** in one registry. Voice, text, buttons, the
 | 2 · sent as him | email, application, message | no | yes | read-back card, then the FounderOS HITL row |
 | 3 · money, delete, release, secret, access | pay, delete, promote a client to production, rotate a key | no | phone only, never in the car | reason in plain words; the card pins the PR head SHA, the amount cap and an expiry |
 
+Since T-56 one pure function (`apps/bff/src/commands/policy.ts`) applies the founder's rule on top of the tiers: the assistant runs reversible work itself and says what it did in one line, and asks only for money, a send as him, main (prod), an irreversible data change, access, or a fact about him. A merge to `beta` on green CI is reversible and runs without a card; a merge or promotion to `main` keeps the tier 3 card. Decide lists only those real decisions; reversible defaults are one batch line he can hold for 10 s.
+
 An approval card is void if the PR head moves or the expiry passes. This matches FounderOS rule #35: a verdict is stale once the head moves.
 
 **Handbacks become cards.** A routine that needs him emits one typed handback: kind, project, the ask, a default, a deadline, evidence and a dedupe key. It shows up as one Decide card, one push and at most one Telegram message. It closes itself when its PR merges or its row is Done (founderos-app T-4 and T-5 build the server side). "CI still running" shows as a state on the card and creates no handback.
