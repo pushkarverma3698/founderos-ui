@@ -18,8 +18,9 @@ import { createTracker } from "./tracker.js";
 const noDeployedFile: ReadDeployed = async () => { throw new Error("no deployed-file reader"); };
 const spread = (release: Release | undefined): { release?: Release } => (release ? { release } : {});
 const SEEN_RUNS_CAP = 500;
-const CI_POLL_MS = 2 * 60_000; // 5 repos x 30 polls an hour = 150 gh calls
-const RELEASE_POLL_MS = 15 * 60_000; // 5 repos x 5 polls an hour x 3-4 calls = 100 gh calls; the timer is on its own, not the 30 s tick
+// Every read below goes through the gh client (TTL + If-None-Match): an unchanged answer is a free 304, so these are ceilings, not spend.
+const CI_POLL_MS = 5 * 60_000; // 8 repos x 12 polls an hour = 96 asks, most of them free 304s
+const RELEASE_POLL_MS = 15 * 60_000; // 8 repos x 4 polls an hour x 1-4 asks; a 404 (no beta) is remembered for 6 h
 const ACK_MS = 24 * 60 * 60_000;
 const WAITING_FRESH_MS = 60_000; // two missed 30 s polls and a read asks the tracker itself
 
@@ -37,7 +38,6 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
   const logins = createLogins(opts.readText ?? ((p) => readFile(p, "utf8")), logOnce);
   const acked = new Map<string, number>(); // BFF state only: stuck-PR and login items taken as "I'll do it", hidden until they lapse
   const applied = new Map<string, Decision>(); // BFF state only: decisions written this run, shown as done
-  const ciCache = new Map<string, { at: number; state: Project["ciState"] }>();
 
   const deployedSha = createDeployed(opts.readDeployed ?? noDeployedFile, logOnce, opts.deployedFiles);
   const releaseCache = new Map<string, { at: number; release: Release | undefined }>();
@@ -100,13 +100,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     return [...open, ...[...applied.values()].filter((d) => !ids.has(d.id))];
   };
 
-  async function ci(repo: string, base: string): Promise<Project["ciState"]> {
-    const hit = ciCache.get(repo);
-    if (hit && now() - hit.at < 60_000) return hit.state;
-    const state = await github.ciState(repo, base);
-    ciCache.set(repo, { at: now(), state });
-    return state;
-  }
+  const ci = (repo: string, base: string): Promise<Project["ciState"]> => github.ciState(repo, base); // cached 60 s by the gh client
 
   /** A project name reaches argv or a unit name only if it is well formed and the tracker lists it. */
   async function knownProject(id: string): Promise<void> {
@@ -259,11 +253,13 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
       applied.set(id, { ...d, status: "done" });
       lastWaiting = undefined;
     },
+    githubLimit: () => github.limit(),
     async prHead(projectId: string, pr: number): Promise<string> {
       const repo = await repoOf(projectId);
       try {
         return await github.prHead(repo, pr);
-      } catch {
+      } catch (err) {
+        if (github.isLimitError(err)) throw new InvalidInputError(`GitHub limit reached, so I can't read PR ${pr} on ${projectId} right now`);
         throw new InvalidInputError(`I can't find PR ${pr} on ${projectId}`);
       }
     },
@@ -278,7 +274,10 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     /** Runs from a card he said yes to, or straight from Ask when the policy says act (a merge to beta). Green CI at the pinned head first: the founder's merge rule, not a prompt. */
     async mergePr(projectId: string, pr: number, headSha: string) {
       const repo = await repoOf(projectId);
-      const state = await github.ciState(repo, headSha);
+      const state = await github.liveCiState(repo, headSha).catch((err: unknown) => {
+        if (github.isLimitError(err)) throw new InvalidInputError(`GitHub limit reached, so I can't check CI on PR ${pr} and did not merge it`);
+        throw new InvalidInputError(`I can't read CI on PR ${pr}, so I did not merge it`);
+      });
       if (state !== "green") throw new InvalidInputError(`CI is ${state === "red" ? "red" : "not green yet"} on PR ${pr}, so I did not merge it`);
       try {
         return { merged: true as const, sha: await github.merge(repo, pr, headSha) };
