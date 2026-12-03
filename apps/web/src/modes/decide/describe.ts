@@ -37,7 +37,7 @@ export function waitedText(askedAt: string, now: number): string {
 /** The detail line: project, task, default, why it matters, how long it has waited. */
 export function detailLines(d: Decision, now: number): string[] {
   const why = reasonText(d.reason);
-  const stuck = d.kind === "stuck-pr" || d.kind === "login";
+  const stuck = d.kind === "stuck-pr" || d.kind === "login" || d.kind === "fix-questions";
   return [
     `${d.projectId} · ${d.taskId} · ${stuck ? "open for" : "waiting"} ${waitedText(d.askedAt, now)}`,
     d.default ? `Default: ${d.default}` : "No default set.",
