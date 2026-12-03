@@ -20,3 +20,4 @@ export * from "./push.js";
 export * from "./trip.js";
 export * from "./needs.js";
 export * from "./journal.js";
+export * from "./speech.js";
