@@ -84,6 +84,27 @@ describe("gh client", () => {
     expect(calls[1]).toEqual(["gh", "api", "rate_limit"]);
   });
 
+  it("stops reporting the limit once its reset has passed", async () => {
+    let t = T0;
+    const { exec } = scripted([limited(Math.floor(T0 / 1000) + 600), fail("", "rate_limit unreachable")]);
+    const gh = createGhClient(exec, { now: () => t, log: () => {} });
+    await expect(gh.get("p", 60_000)).rejects.toBeInstanceOf(GithubLimitError);
+    expect(await gh.limit()).not.toBeNull();
+    t += 11 * 60_000;
+    expect(await gh.limit()).toBeNull();
+  });
+
+  it("keeps at most 500 paths, dropping the oldest", async () => {
+    let asked = 0;
+    const gh2 = createGhClient(async () => (asked++, ok({ n: 1 })), { now: () => T0, log: () => {} });
+    for (let i = 0; i < 501; i++) await gh2.get(`p${i}`, 60_000);
+    asked = 0;
+    await gh2.get("p500", 60_000); // newest: still cached
+    expect(asked).toBe(0);
+    await gh2.get("p0", 60_000); // oldest: evicted, asked again
+    expect(asked).toBe(1);
+  });
+
   it("logs what it spent every 5 minutes", async () => {
     let t = T0;
     const lines: string[] = [];

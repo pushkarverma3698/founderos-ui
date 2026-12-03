@@ -12,6 +12,7 @@ type Response = { status: number | null; headers: Map<string, string>; body: str
 const FALLBACK_BACKOFF_MS = 60_000;
 const RATE_CHECK_MS = 30_000;
 const LOG_WINDOW_MS = 5 * 60_000;
+const MAX_ENTRIES = 500; // paths are repos x endpoints, plus a check-runs key per promotion head; the oldest go first
 
 /** `gh api -i` puts the status line and headers before the body. Output with no status line (a test fake) is all body. */
 export function parseInclude(out: string): Response {
@@ -111,7 +112,12 @@ export function createGhClient(exec: Exec, opts: { now?: () => number; log?: (ms
     const res = parseInclude(out);
     const body: unknown = JSON.parse(res.body);
     const etag = res.headers.get("etag");
+    cache.delete(path); // re-insert so Map order is oldest-written first
     cache.set(path, { body, at: now(), ...(etag ? { etag } : {}) });
+    for (const key of cache.keys()) {
+      if (cache.size <= MAX_ENTRIES) break;
+      cache.delete(key);
+    }
     limit = null;
     return body;
   }
@@ -169,6 +175,7 @@ export function createGhClient(exec: Exec, opts: { now?: () => number; log?: (ms
           // allow-failopen: the free check is a hint; the BFF's own reads still notice the limit
         }
       }
+      if (limit && t >= limit.until) limit = null; // past the reset: the next read finds out for real
       if (!limit) return null;
       const newest = [...cache.values()].reduce((m, e) => Math.max(m, e.at), 0);
       const dataFrom = limit.dataFrom ?? (newest || null);

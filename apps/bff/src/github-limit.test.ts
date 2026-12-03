@@ -61,6 +61,17 @@ describe("merge path under a rate limit", () => {
   it("mergePr says the limit, not 'CI is not green yet', and merges nothing", async () => {
     await expect(limitedLive().mergePr!("lantern", 44, "c0ffee0000000000000000000000000000000044")).rejects.toThrow(/GitHub limit reached/);
   });
+  it("a merge that landed is reported merged even if the read after it hits the limit", async () => {
+    const base = createFakeExec();
+    let merged = false;
+    const exec: Exec = async (file, args) => {
+      if (file === "gh" && args[0] === "pr") return ((merged = true), "");
+      if (file === "gh" && merged) throw limitedErr();
+      return base.exec(file, args);
+    };
+    const sha = "c0ffee0000000000000000000000000000000044";
+    expect(await createLiveAdapter({ exec }).mergePr!("lantern", 44, sha)).toEqual({ merged: true, sha });
+  });
   it("mergePr reads CI live even when a cached green exists", async () => {
     const base = createFakeExec();
     const calls: string[][] = [];

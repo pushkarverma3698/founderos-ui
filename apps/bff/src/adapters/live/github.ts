@@ -53,7 +53,8 @@ export function createGithub(exec: Exec, logOnce: LogOnce, client: GhClient = cr
     /** A merge commit (never squash), only at the head he heard read back: GitHub refuses if it moved. Returns the merge commit sha. */
     async merge(repo: string, pr: number, headSha: string): Promise<string> {
       await exec("gh", ["pr", "merge", String(pr), "-R", repo, "--merge", "--match-head-commit", headSha]);
-      const body = await client.live(`repos/${repo}/pulls/${pr}`);
+      // allow-failopen: the merge has landed; a failed read after it (limit, timeout) must not report it as refused
+      const body = await client.live(`repos/${repo}/pulls/${pr}`).catch(() => null);
       return isRecord(body) && typeof body.merge_commit_sha === "string" ? body.merge_commit_sha : headSha;
     },
     /** CI at the pinned head for a merge: live, and an unreadable answer throws instead of looking like "not green". */
