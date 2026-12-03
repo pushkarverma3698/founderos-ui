@@ -6,6 +6,9 @@ export type DecisionAction = { kind: "default" } | { kind: "answer"; text: strin
 /** An open PR that waits on the founder. `id` matches the stuck-PR decision id for the same PR, so the two never show twice. */
 export type WaitingPr = { id: string; project: string; number: number; title: string; url: string; openedAt: string };
 
+/** GitHub's rate limit as the BFF last saw it: when it hit, when it lifts, how old the data served since is (ISO, null when unknown). */
+export type GithubLimit = { since: string; resetAt: string | null; dataFrom: string | null };
+
 /** The one seam between the BFF and a task source. Mock today, the real tracker later. */
 export interface Adapter {
   getBrief(since: Date): Promise<Brief>;
@@ -31,6 +34,8 @@ export interface Adapter {
   recordSpend?(what: string, amount: number): Promise<{ recorded: true }>;
   /** Optional: open PRs waiting on his review or merge, one `gh` call per repo. Missing means none. */
   listWaitingPrs?(): Promise<WaitingPr[]>;
+  /** Optional: GitHub's rate limit if it holds now, else null. Missing means GitHub is never limited (mock). */
+  githubLimit?(): Promise<GithubLimit | null>;
   /** Returns the unsubscribe function. */
   subscribe(listener: (event: Event) => void): () => void;
 }

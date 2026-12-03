@@ -42,10 +42,10 @@ export type ClaudeAskDeps = { exec: Exec; launch: Launch; notify: Notify; timeou
  */
 export function createClaudeAsk(deps: ClaudeAskDeps): AskFn {
   const bin = deps.bin ?? "claude";
-  return async ({ text, history, waitingOn }) => {
+  return async ({ text, history, waitingOn, githubNote }) => {
     let stdout: string;
     try {
-      stdout = await deps.exec(bin, claudeArgs(buildPrompt(text, history, waitingOn)), { timeoutMs: deps.timeoutMs ?? ASK_TIMEOUT_MS });
+      stdout = await deps.exec(bin, claudeArgs(buildPrompt(text, history, waitingOn, githubNote)), { timeoutMs: deps.timeoutMs ?? ASK_TIMEOUT_MS });
     } catch (err) {
       // allow-failopen: a timeout or a crashed claude becomes a spoken apology; the orb never goes silent
       console.error(`ask: claude failed: ${String((err as Error).message ?? err).split("\n")[0]}`);
