@@ -47,14 +47,16 @@ export function expiringLogins(text: string, now: number): Decision[] {
   return out.sort((a, b) => a.askedAt.localeCompare(b.askedAt));
 }
 
-/** Reads the expiry file. A missing file means the source is not wired: no items, logged once. */
+/** Reads the expiry file. A missing file means the source is not wired: no items, no log. Other read errors log once. */
 export function createLogins(readText: ReadText, logOnce: LogOnce, file: string = LOGIN_EXPIRY_FILE) {
   return {
     async expiring(now: number): Promise<Decision[]> {
       try {
         return expiringLogins(await readText(file), now);
       } catch (err) {
-        // allow-failopen: the source may not exist yet; login items just do not appear
+        // A missing file is a normal "unknown" state: no items, no log line.
+        if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return [];
+        // allow-failopen: an unreadable source shows no login items; logged once
         logOnce("logins", `login expiry ${file}: ${String(err)}`);
         return [];
       }
