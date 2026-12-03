@@ -23,19 +23,58 @@ const iso = (s: string | undefined, fallback: number): string => {
   return new Date(Number.isNaN(t) ? fallback : t).toISOString();
 };
 
-/** The question is the blocker text without its "needs founder:" label. */
-export function toDecision(project: string, row: TrackerRow, now: number): Decision {
-  const question = (row.blocker ?? "").replace(/^needs founder:\s*/i, "").trim();
+/** A row whose blocker is empty or only says "waits on a decision" carries no question. */
+const PLACEHOLDER = /^(waits on a decision|waiting on a decision|needs the founder)|answer with tracker unblock/i;
+const NOTE_JUNK = /^(none|n\/a|-)\.?$/i;
+
+/** The question and default written in the row's `Decisions:` note, when the blocker has none. */
+function fromNotes(notes: string): { question: string; default: string } | undefined {
+  const line = /^Decisions:[ \t]*(.*)$/im.exec(notes)?.[1]?.trim() ?? "";
+  const [q = "", d = ""] = line.split(/\s*\bDefault:\s*/i);
+  const question = q.trim();
+  return question && !NOTE_JUNK.test(question) ? { question, default: d.trim() } : undefined;
+}
+
+/** One row for the founder, or undefined when it has no real question anywhere (it goes to the "fix these questions" item). */
+export function toDecision(project: string, row: TrackerRow, now: number): Decision | undefined {
+  let question = (row.blocker ?? "").replace(/^needs founder:\s*/i, "").trim();
+  let dflt = (row.default ?? "").trim();
+  if (!question || PLACEHOLDER.test(question)) {
+    const note = fromNotes(row.notes ?? "");
+    if (!note) return undefined;
+    question = note.question;
+    if (!dflt) dflt = note.default;
+  }
   return {
     id: decisionId(project, row.task ?? ""),
     projectId: project,
     taskId: row.task ?? "",
     title: row.title ?? "",
     question,
-    default: (row.default ?? "").trim(),
+    default: dflt,
     reason: reasonOf(`${row.title ?? ""} ${question}`),
     reversible: (row.reversible ?? "").toLowerCase() === "yes",
     askedAt: iso(row.asked || row.updated, now),
     status: "waiting",
+  };
+}
+
+export const FIX_QUESTIONS_ID = "fix-questions";
+/** One item naming every row that has no real question, so none is lost and none shows a placeholder as its question. */
+export function fixQuestionsItem(rows: { project: string; task: string; askedAt: string }[]): Decision | undefined {
+  if (rows.length === 0) return undefined;
+  const names = rows.map((r) => `${r.project} ${r.task}`).join(", ");
+  return {
+    id: FIX_QUESTIONS_ID,
+    projectId: "agents",
+    taskId: "fix-questions",
+    title: `${rows.length} waiting ${rows.length === 1 ? "row has" : "rows have"} no question`,
+    question: `These rows wait on you but state no question: ${names}. Each needs a plain question written on its card.`,
+    default: "",
+    reason: "other",
+    reversible: true,
+    askedAt: rows.map((r) => r.askedAt).sort()[0] ?? new Date(0).toISOString(),
+    status: "waiting",
+    kind: "fix-questions",
   };
 }

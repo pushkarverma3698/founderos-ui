@@ -1,3 +1,4 @@
+import { toSpeech } from "@founderos/contract";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OrbState } from "../components/orbState.js";
 import { converse, type Deps } from "./converse.js";
@@ -26,7 +27,7 @@ export function useVoice(
   const deps = useCallback(
     (mine: number): Deps => ({
       listen,
-      speak,
+      speak: (text) => speak(toSpeech(text)),
       stopSpeaking,
       onHeard: (said) => handler.current(said),
       hasPending: () => pendingRef.current(),
@@ -62,6 +63,15 @@ export function useVoice(
     await converse(deps(++run.current));
   }, [state, supported, deps]);
 
+  /** End the current turn: stop listening and speaking, go idle. */
+  const hush = useCallback(() => {
+    run.current += 1;
+    session.current?.cancel();
+    session.current = undefined;
+    stopSpeaking();
+    setState("idle");
+  }, []);
+
   useEffect(
     () => () => {
       run.current += 1;
@@ -71,5 +81,5 @@ export function useVoice(
     [],
   );
 
-  return { state, tap, say, heard, problem, supported };
+  return { state, tap, say, hush, heard, problem, supported };
 }
