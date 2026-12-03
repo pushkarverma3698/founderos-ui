@@ -28,6 +28,8 @@ export interface Adapter {
   rerunCi?(projectId: string): Promise<{ projectId: string; state: "started" }>;
   /** The head commit of a PR, so a tier-3 card can pin what the founder saw. */
   prHead?(projectId: string, pr: number): Promise<string>;
+  /** The head and the base branch of a PR in one read, so the policy can tell a merge to beta from one to main. */
+  prInfo?(projectId: string, pr: number): Promise<{ headSha: string; base: string }>;
   /** Lands the PR only if its head is still `headSha` (GitHub's match-head-commit guard). Missing: confirm answers 501. */
   mergePr?(projectId: string, pr: number, headSha: string): Promise<{ merged: true; sha: string }>;
   /** Records a spend. Only the mock has one; the live adapter never moves money, so confirm hands off to FounderOS. */

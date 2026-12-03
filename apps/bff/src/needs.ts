@@ -1,5 +1,6 @@
-import { NeedListSchema, realNeeds, type Decision, type Need, type NeedList } from "@founderos/contract";
+import { NeedListSchema, realNeeds, type AutoResult, type Decision, type Need, type NeedList } from "@founderos/contract";
 import type { WaitingPr } from "./adapters/types.js";
+import { canTakeDefault } from "./commands/policy.js";
 import type { Deps } from "./routes/deps.js";
 
 /** The placeholder never goes away silently: when approvals are wired (T-19) this row is replaced by the real ones. */
@@ -38,18 +39,43 @@ const fromPr = (p: WaitingPr): Need => ({
   askedAt: p.openedAt,
 });
 
-/** Pure: decisions and open PRs in, one list out. A PR already shown as stuck is not shown twice. */
+const toAuto = (d: Decision): Need => ({ ...fromDecision(d), default: `I'll take the default: ${d.default}.` });
+const isAuto = (d: Decision): boolean => (d.kind ?? "tracker") === "tracker" && canTakeDefault(d);
+
+/**
+ * Pure: decisions and open PRs in, one list out. A PR already shown as stuck is not shown twice.
+ * A waiting decision the policy lets the assistant settle (reversible, nothing on his list, has a default) goes to `auto`.
+ * Open PRs stay in `needs`: the list does not carry their base or CI, so they are not known to be safe to merge.
+ */
 export function buildNeeds(decisions: readonly Decision[], prs: readonly WaitingPr[], now: number): NeedList {
+  const waiting = decisions.filter((d) => d.status === "waiting");
+  const auto = waiting.filter(isAuto).map(toAuto).sort((a, b) => a.askedAt.localeCompare(b.askedAt));
   const real = [
-    ...decisions.filter((d) => d.status === "waiting").map(fromDecision),
+    ...waiting.filter((d) => !isAuto(d)).map(fromDecision),
     ...prs.filter((p) => !decisions.some((d) => d.id === p.id)).map(fromPr),
   ].sort((a, b) => a.askedAt.localeCompare(b.askedAt));
   const needs = [...real, { ...APPROVALS_PLACEHOLDER, askedAt: new Date(now).toISOString() }];
-  return NeedListSchema.parse({ needs, count: realNeeds(needs).length });
+  return NeedListSchema.parse({ needs, count: realNeeds(needs).length, auto });
 }
 
 /** The one list the chip, /api/needs and the waiting command read. Held and snoozed decisions are left out, as in Decide. */
 export async function listNeeds({ adapter, decisions }: Deps, now: number = Date.now()): Promise<NeedList> {
   const [list, prs] = await Promise.all([decisions.list(), adapter.listWaitingPrs ? adapter.listWaitingPrs() : Promise.resolve([])]);
   return buildNeeds(list, prs, now);
+}
+
+/** Takes the default on each id that is auto right now (held, so Decide's undo still works). Anything else is skipped, never acted on. */
+export async function takeAuto(deps: Deps, ids: readonly string[]): Promise<AutoResult> {
+  const auto = new Set((await listNeeds(deps)).auto.map((n) => n.id));
+  const done: string[] = [];
+  const skipped: string[] = [];
+  for (const id of new Set(ids)) {
+    if (!auto.has(id)) {
+      skipped.push(id);
+      continue;
+    }
+    const out = await deps.decisions.act(id, { kind: "default" });
+    (out.ok ? done : skipped).push(id);
+  }
+  return { done, skipped };
 }

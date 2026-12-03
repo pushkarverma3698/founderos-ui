@@ -7,7 +7,7 @@ const need = (id: string, over: Partial<Need> = {}): Need => ({
 });
 const pr = need("pr-p-1", { source: "pr", action: { label: "Open PR", url: "https://example.invalid/pull/1" } });
 const placeholder = need("approvals", { source: "approvals", placeholder: true, action: { label: "Approve in Telegram" } });
-const list: NeedList = { needs: [need("a"), need("b"), pr, placeholder], count: 3 };
+const list: NeedList = { needs: [need("a"), need("b"), pr, placeholder], count: 3, auto: [] };
 
 describe("chipCount", () => {
   it("uses the list's own count outside Decide", () => {
