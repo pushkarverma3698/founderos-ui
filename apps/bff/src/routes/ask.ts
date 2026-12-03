@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { AskReplySchema, AskRequestSchema, CommandIdSchema, tierOf, type AskReply } from "@founderos/contract";
 import { confirmCard } from "../commands/confirm.js";
 import { runCommand } from "../commands/registry.js";
+import { limitLine, limitNote } from "../ask/limit.js";
 import type { Deps } from "./deps.js";
 
 const NO_CARD = " I couldn't set that up as a confirmation.";
@@ -19,7 +20,9 @@ export function askRoutes(deps: Deps): Hono {
     const user = (c.req.header("Tailscale-User-Login") ?? "").trim().toLowerCase();
     const held = req.data.pending ? deps.cards.peek(req.data.pending) : undefined;
     const waiting = held && held.user === user && Date.parse(held.card.pins.expiresAt) > Date.now() ? held : undefined;
-    const out = await deps.ask({ text: req.data.text, history: req.data.history, waitingOn: waiting?.card.summary });
+    // allow-failopen: the limit check is a hint for the answer; without it the answer goes out as before
+    const limit = await (deps.adapter.githubLimit?.() ?? Promise.resolve(null)).catch(() => null);
+    const out = await deps.ask({ text: req.data.text, history: req.data.history, waitingOn: waiting?.card.summary, ...(limit ? { githubNote: limitNote(limit, Date.now()) } : {}) });
 
     if (waiting && out.answer === "yes") {
       const done = await confirmCard(deps, { cardId: waiting.id, channel: waiting.channel }, user);
@@ -43,6 +46,7 @@ export function askRoutes(deps: Deps): Hono {
         }
       }
     } else if (waiting && !out.answer) reply.card = { card: waiting.card, cardId: waiting.id }; // still waiting: keep it on screen and in play
+    if (limit) reply.text = `${limitLine(limit, Date.now())} ${reply.text}`; // never a partial answer with no reason
     return c.json(AskReplySchema.parse(reply));
   });
   return r;
