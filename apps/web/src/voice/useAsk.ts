@@ -35,5 +35,7 @@ export function useAsk() {
     return reply.text;
   }, []);
 
-  return { ask, last };
+  const hasPending = useCallback(() => pending.current !== undefined, []);
+
+  return { ask, last, hasPending };
 }

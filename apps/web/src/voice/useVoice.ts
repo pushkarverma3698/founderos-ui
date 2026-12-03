@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OrbState } from "../components/orbState.js";
+import { converse, type Deps } from "./converse.js";
 import { canListen, listen, type Listening } from "./listen.js";
 import { speak, stopSpeaking } from "./speak.js";
 
 /**
  * The orb's voice loop: idle -> listening -> thinking -> (speaking) -> idle. One tap starts listening, the next stops it,
- * and a tap while speaking interrupts. `onHeard` gets the final transcript and may return text to speak back.
+ * and a tap while speaking interrupts. After a reply that leaves a confirm card pending it listens once by itself. `onHeard` gets the final transcript and may return text to speak back.
  */
-export function useVoice(onHeard: (transcript: string) => Promise<string | void> | string | void) {
+export function useVoice(
+  onHeard: (transcript: string) => Promise<string | void> | string | void,
+  hasPending: () => boolean = () => false,
+) {
   const [state, setState] = useState<OrbState>("idle");
   const [heard, setHeard] = useState<string>();
   const [problem, setProblem] = useState<string>();
@@ -15,14 +19,32 @@ export function useVoice(onHeard: (transcript: string) => Promise<string | void>
   const run = useRef(0);
   const handler = useRef(onHeard);
   handler.current = onHeard;
+  const pendingRef = useRef(hasPending);
+  pendingRef.current = hasPending;
   const supported = canListen();
 
-  const say = useCallback(async (text: string) => {
-    const mine = ++run.current;
-    setState("speaking");
-    await speak(text);
-    if (run.current === mine) setState("idle");
-  }, []);
+  const deps = useCallback(
+    (mine: number): Deps => ({
+      listen,
+      speak,
+      stopSpeaking,
+      onHeard: (said) => handler.current(said),
+      hasPending: () => pendingRef.current(),
+      alive: () => run.current === mine,
+      setState,
+      setHeard,
+      setProblem,
+      setSession: (s) => (session.current = s),
+    }),
+    [],
+  );
+
+  const say = useCallback(
+    async (text: string) => {
+      await converse(deps(++run.current), text);
+    },
+    [deps],
+  );
 
   const tap = useCallback(async () => {
     if (state === "thinking") return;
@@ -36,28 +58,9 @@ export function useVoice(onHeard: (transcript: string) => Promise<string | void>
       session.current?.stop();
       return;
     }
-    const s = listen();
-    if (!s) return;
-    const mine = ++run.current;
-    session.current = s;
-    setProblem(undefined);
-    setState("listening");
-    let said = "";
-    try {
-      said = await s.done;
-    } catch (err) {
-      if (run.current === mine) setProblem(err instanceof Error && err.message === "not-allowed" ? "The mic is blocked." : "The mic isn't working.");
-    }
-    if (run.current !== mine) return;
-    session.current = undefined;
-    if (!said) return setState("idle");
-    setHeard(said);
-    setState("thinking");
-    const reply = await handler.current(said);
-    if (run.current !== mine) return;
-    if (reply) await say(reply);
-    else setState("idle");
-  }, [state, say]);
+    if (!supported) return;
+    await converse(deps(++run.current));
+  }, [state, supported, deps]);
 
   useEffect(
     () => () => {

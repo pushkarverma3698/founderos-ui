@@ -14,8 +14,8 @@ import "./home-ask.css";
 export function Home({ metrics, status, waiting }: { metrics: Metrics | null; status: BffStatus; waiting?: number | null }) {
   const down = status === "down" && !metrics;
   const title = metrics ? headline(waiting ?? metrics.waiting) : down ? "Can't reach the backend." : "Checking in.";
-  const { ask, last } = useAsk();
-  const voice = useVoice(ask);
+  const { ask, last, hasPending } = useAsk();
+  const voice = useVoice(ask, hasPending);
   const [typed, setTyped] = useState("");
   const [typing, setTyping] = useState(false);
 
