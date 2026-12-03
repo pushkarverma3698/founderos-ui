@@ -35,7 +35,12 @@ export function askRoutes(deps: Deps): Hono {
       else {
         const made = await runCommand(deps, { id: id.data, args: out.confirm.args, channel: "text" }, Date.now, user);
         if (made.ok && made.result.status === "needs_tap" && made.result.cardId) reply.card = { card: made.result.card, cardId: made.result.cardId };
-        else reply.text += NO_CARD;
+        else {
+          // His "Yes?" would run nothing, so the read-back goes and the real reason is spoken instead.
+          const why = made.ok ? `no card for ${id.data}` : made.error;
+          console.error(`ask: no card for ${id.data} ${JSON.stringify(out.confirm.args)}: ${why}`);
+          reply.text = `I couldn't set that up as a confirmation: ${why}. Nothing will run on a yes.`;
+        }
       }
     } else if (waiting && !out.answer) reply.card = { card: waiting.card, cardId: waiting.id }; // still waiting: keep it on screen and in play
     return c.json(AskReplySchema.parse(reply));
