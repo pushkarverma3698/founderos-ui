@@ -89,6 +89,23 @@ describe("live adapter", () => {
     expect(fake.writes).toHaveLength(2);
   });
 
+  it("a read within 60 s of the last tracker read answers from it; a write or an older read asks the tracker again", async () => {
+    const fake = createFakeExec();
+    let t = Date.parse("2026-12-01T00:00:00Z");
+    const adapter = createLiveAdapter({ exec: fake.exec, readText: async () => "", now: () => t });
+    const needsCalls = () => fake.calls.filter((c) => c[0] === "tracker" && c[1] === "needs").length;
+    await adapter.listDecisions();
+    await adapter.listDecisions();
+    expect(needsCalls()).toBe(1);
+    t += 61_000;
+    await adapter.listDecisions();
+    expect(needsCalls()).toBe(2);
+    await adapter.applyDecision("lantern:T-4", { kind: "default" });
+    const n = needsCalls();
+    await adapter.listDecisions();
+    expect(needsCalls()).toBe(n + 1);
+  });
+
   it("maps fixture rows: question, default, reversible, reason, CI, merged PRs in the run window", async () => {
     const fake = createFakeExec();
     const adapter = createLiveAdapter({ exec: fake.exec, readText: async () => '{"ts":"2026-11-30T13:00:00Z","repo":"lantern"}\nnot json\n' });
