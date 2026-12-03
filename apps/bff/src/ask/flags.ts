@@ -92,8 +92,9 @@ export function claudeArgs(prompt: string): string[] {
 }
 
 /** The last turns as plain lines, the act waiting for his answer, then the new line. The client sends at most six turns; this clips again. */
-export function buildPrompt(text: string, history: readonly AskTurn[], waitingOn?: string): string {
+export function buildPrompt(text: string, history: readonly AskTurn[], waitingOn?: string, githubNote?: string): string {
   const lines = history.slice(-ASK_HISTORY_TURNS).map((t) => `${t.role === "user" ? "Founder" : "You"}: ${t.text}`);
   const waiting = waitingOn ? [`Waiting for his yes or no: ${waitingOn}`, ""] : [];
-  return [...(lines.length ? ["Conversation so far:", ...lines, ""] : []), ...waiting, `Founder: ${text}`].join("\n");
+  const github = githubNote ? [githubNote, ""] : [];
+  return [...github, ...(lines.length ? ["Conversation so far:", ...lines, ""] : []), ...waiting, `Founder: ${text}`].join("\n");
 }

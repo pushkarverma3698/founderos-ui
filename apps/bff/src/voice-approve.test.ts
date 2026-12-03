@@ -89,7 +89,7 @@ describe("live merge", () => {
     const calls: string[][] = [];
     const exec: Exec = async (file, args) => {
       calls.push([file, ...args]);
-      const key = [file, ...args].join(" ");
+      const key = [file, ...args.filter((a) => a !== "-i")].join(" "); // the gh client adds -i to read headers
       if (key === "tracker projects --json") return projects;
       if (key === "gh api repos/example-org/lantern/pulls/41") return JSON.stringify({ head: { sha: "abc123" }, merge_commit_sha: "def456" });
       if (key.startsWith("gh api repos/example-org/lantern/commits/abc123/check-runs")) return JSON.stringify({ check_runs: [{ status: "completed", conclusion }] });
