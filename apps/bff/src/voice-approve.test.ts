@@ -57,6 +57,17 @@ describe("approve by voice", () => {
     expect((await ask(app, "yes", id)).text).toBe("That didn't go through: CI is red on PR 41, so I did not merge it.");
   });
 
+  it("a card that cannot be made says why, so he hears the real reason", async () => {
+    const fake: AskFn = async () => ({ say: "Merge PR 9 on nowhere. Yes?", confirm: { commandId: "merge-pr", args: { projectId: "nowhere", pr: 9 }, summary: "Merge PR 9" } });
+    const adapter = createMockAdapter();
+    adapter.prHead = async () => {
+      throw new InvalidInputError("unknown project nowhere");
+    };
+    const reply = await ask(createApp(adapter, undefined, { ask: fake }), "merge it");
+    expect(reply.card).toBeUndefined();
+    expect(reply.text).toBe("I couldn't set that up as a confirmation: unknown project nowhere. Nothing will run on a yes.");
+  });
+
   it("Claude hears what is waiting, and the yes comes from Claude, not a phrase match", async () => {
     const seen: (string | undefined)[] = [];
     const fake: AskFn = async ({ text, waitingOn }) => {
@@ -93,6 +104,12 @@ describe("live merge", () => {
     expect(await adapter.prHead!("lantern", 41)).toBe("abc123");
     expect(await adapter.mergePr!("lantern", 41, "abc123")).toEqual({ merged: true, sha: "def456" });
     expect(calls).toContainEqual(["gh", "pr", "merge", "41", "-R", "example-org/lantern", "--merge", "--match-head-commit", "abc123"]);
+  });
+
+  it("finds the project by its repo too, as Claude says it: owner/repo, repo, any case", async () => {
+    const { adapter } = live("success");
+    for (const name of ["example-org/lantern", "Lantern", "EXAMPLE-ORG/LANTERN"]) expect(await adapter.prHead!(name, 41)).toBe("abc123");
+    expect(await adapter.mergePr!("example-org/lantern", 41, "abc123")).toEqual({ merged: true, sha: "def456" });
   });
 
   it("refuses on red CI and an unknown project, and never calls merge", async () => {
