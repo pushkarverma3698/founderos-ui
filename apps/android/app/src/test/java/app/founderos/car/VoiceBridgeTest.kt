@@ -3,6 +3,10 @@ package app.founderos.car
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ResolveInfo
+import android.content.pm.ServiceInfo
+import android.speech.RecognitionService
 import android.webkit.ValueCallback
 import android.webkit.WebView
 import androidx.test.core.app.ApplicationProvider
@@ -16,8 +20,6 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowSpeechRecognizer
-import org.robolectric.shadows.ShadowTextToSpeech
 
 /** T-64: the mic permission race, the dangling listen id, TTS callbacks off the main thread, and the trust gate on the stop calls. */
 @RunWith(RobolectricTestRunner::class)
@@ -41,13 +43,20 @@ class VoiceBridgeTest {
         bridge = VoiceBridge(activity, web)
     }
 
+    /** SpeechRecognizer.isRecognitionAvailable is true when some app answers the RecognitionService intent. */
+    private fun recognitionAvailable(on: Boolean) {
+        if (!on) return
+        val info = ResolveInfo().apply { serviceInfo = ServiceInfo().apply { packageName = "x.stt"; name = "x.stt.Service" } }
+        shadowOf(activity.packageManager).addResolveInfoForIntent(Intent(RecognitionService.SERVICE_INTERFACE), info)
+    }
+
     private fun ev(id: String, type: String, error: String? = null) = VoiceEvent.script(id, type, null, error)
 
     private fun field(name: String): Any? =
         VoiceBridge::class.java.getDeclaredField(name).apply { isAccessible = true }.get(bridge)
 
     @Test fun aGrantAfterCancelStartsNothing() {
-        ShadowSpeechRecognizer.setIsRecognitionAvailable(false)
+        recognitionAvailable(false)
         bridge.startListening("a", "en-US")
         bridge.cancelListening()
         bridge.onMicResult(true)
@@ -56,7 +65,7 @@ class VoiceBridgeTest {
     }
 
     @Test fun theOldListenIdEndsBeforeANewOneStarts() {
-        ShadowSpeechRecognizer.setIsRecognitionAvailable(true)
+        recognitionAvailable(true)
         shadowOf(activity.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         bridge.startListening("a", "en-US")
         bridge.startListening("b", "en-US")
@@ -67,7 +76,8 @@ class VoiceBridgeTest {
         bridge.speak("s", "hello", "en-US")
         shadowOf(android.os.Looper.getMainLooper()).idle()
         val tts = field("tts") as android.speech.tts.TextToSpeech
-        val listener = shadowOf(tts).onUtteranceProgressListener
+        val listener = android.speech.tts.TextToSpeech::class.java.getDeclaredField("mUtteranceProgressListener")
+            .apply { isAccessible = true }.get(tts) as android.speech.tts.UtteranceProgressListener
         @Suppress("UNCHECKED_CAST") val queued = field("queued") as MutableSet<String>
         assertTrue(queued.contains("s"))
         val t = Thread { listener.onDone("s") }
@@ -79,7 +89,7 @@ class VoiceBridgeTest {
     }
 
     @Test fun stopCallsDoNothingOnAnUntrustedPage() {
-        ShadowSpeechRecognizer.setIsRecognitionAvailable(true)
+        recognitionAvailable(true)
         shadowOf(activity.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         bridge.startListening("a", "en-US")
         bridge.speak("s", "hello", "en-US")
