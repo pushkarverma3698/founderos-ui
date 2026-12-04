@@ -34,7 +34,8 @@ if (vapid) {
 }
 const subs = createSubscriptionStore(join(dataDir, "push-subs.json"));
 const router = createPushRouter({ sender, subs, // The mock adapter (dev, e2e) never messages Telegram.
-  telegram: process.env.ADAPTER === "live" ? claudeNotify : async () => {}, file: join(dataDir, "push-log.json") });
+  telegram: process.env.ADAPTER === "live" ? claudeNotify : async () => {}, file: join(dataDir, "push-log.json"),
+  appBaseUrl: process.env.APP_BASE_URL });
 // Only the live adapter feeds the router: starting a mock subscription would also start the mock event clock.
 if (process.env.ADAPTER === "live") router.start(adapter);
 const app = createApp(adapter, undefined, {

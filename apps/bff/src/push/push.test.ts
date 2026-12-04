@@ -22,13 +22,13 @@ const decision = (id: string, title = `Q ${id}`): Event => ({
 });
 const red = (n: number): Event => ({ type: "ci.red", at: "2026-12-01T12:00:00Z", projectId: "p", pr: { number: n, title: "Fix login", url: `https://github.com/x/y/pull/${n}` } });
 
-function setup(opts: { file?: string; withSub?: boolean } = {}) {
+function setup(opts: { file?: string; withSub?: boolean; appBaseUrl?: string } = {}) {
   const sent: PushPayload[] = [];
   const sender: PushSender = async (_s, p) => (sent.push(p), "sent");
   const subs = createSubscriptionStore();
   if (opts.withSub !== false) subs.add(sub(1));
   const telegram = vi.fn<(text: string) => Promise<void>>(async () => {});
-  const router = createPushRouter({ sender, subs, telegram, file: opts.file });
+  const router = createPushRouter({ sender, subs, telegram, file: opts.file, appBaseUrl: opts.appBaseUrl });
   return { router, sent, telegram, subs };
 }
 
@@ -50,6 +50,36 @@ describe("digest", () => {
   it("opens Decide for decisions and the PR for one red CI", () => {
     expect(digest([["a", { kind: "decision", text: "Pick one", url: "/decide", queuedAt: 0 }]])).toMatchObject({ url: "/decide", body: "Decision waiting: Pick one" });
     expect(digest([["c", { kind: "ci", text: "CI red on #7 Fix", url: "https://gh/pull/7", queuedAt: 0 }]])).toMatchObject({ url: "https://gh/pull/7" });
+  });
+});
+
+describe("T-66 telegram fallback text", () => {
+  const COMMAND = /(^|\s)\/[a-z]/;
+  async function fallback(events: Event[], appBaseUrl?: string): Promise<string> {
+    const { router, telegram } = setup({ appBaseUrl });
+    for (const e of events) router.ingest(e);
+    await router.tick(T0);
+    await router.tick(T0 + 30 * MIN);
+    expect(telegram).toHaveBeenCalledTimes(1);
+    return telegram.mock.calls[0]![0];
+  }
+  it("carries a tappable https link to /decide when the app URL is set", async () => {
+    const text = await fallback([decision("d1")], "https://app.example.test/");
+    expect(text).toContain("Open https://app.example.test/decide");
+    expect(text).not.toMatch(COMMAND);
+    const ci = await fallback([red(1), red(2)], "https://app.example.test");
+    expect(ci).toContain("https://app.example.test/decide");
+    expect(ci).not.toMatch(COMMAND);
+  });
+  it("names the place in words, with no /command token, when no app URL is set", async () => {
+    for (const events of [[decision("d1")], [decision("d1"), decision("d2")], [red(1), red(2)]]) {
+      const text = await fallback(events);
+      expect(text).toContain("Open the FounderOS app, Decide tab");
+      expect(text).not.toMatch(COMMAND);
+    }
+  });
+  it("keeps an absolute PR link as it is", async () => {
+    expect(await fallback([red(7)])).toContain("Open https://github.com/x/y/pull/7");
   });
 });
 
