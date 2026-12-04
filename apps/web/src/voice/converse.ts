@@ -47,14 +47,16 @@ export function speakCapped(d: Pick<Deps, "speak" | "stopSpeaking">, text: strin
  * The ack is not a turn: it never counts toward auto-listen and is skipped when the reply wins the race.
  */
 async function answer(d: Deps, said: string): Promise<{ reply: string | void; ack?: Promise<void> }> {
-  const work = Promise.resolve(d.onHeard(said));
+  let done = false;
+  const work = Promise.resolve(d.onHeard(said)).finally(() => (done = true));
   let ack: Promise<void> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const slow = new Promise<void>((resolve) => {
     timer = setTimeout(() => {
       if (d.alive()) {
         d.setState("speaking");
-        ack = speakCapped(d, ACK);
+        // Back to thinking once the ack ends, while the reply is still on its way.
+        ack = speakCapped(d, ACK).then(() => (d.alive() && !done ? d.setState("thinking") : undefined));
       }
       resolve();
     }, ACK_AFTER_MS);

@@ -118,6 +118,7 @@ describe("converse acknowledgement (T-61)", () => {
 
   function slowRig(replyMs: number, pendingAfter = false) {
     const spoken: { t: string; at: number }[] = [];
+    const states: string[] = [];
     const start = Date.now();
     let listens = 0;
     const d: Deps = {
@@ -127,12 +128,12 @@ describe("converse acknowledgement (T-61)", () => {
       onHeard: () => new Promise((r) => setTimeout(() => r("Two things."), replyMs)),
       hasPending: () => pendingAfter,
       alive: () => true,
-      setState: () => {},
+      setState: (st) => void states.push(st),
       setHeard: () => {},
       setProblem: () => {},
       setSession: () => {},
     };
-    return { d, spoken, listens: () => listens };
+    return { d, spoken, states, listens: () => listens };
   }
 
   it("slow reply: ack at 1.5 s (first audio well under 3 s), then the reply", async () => {
@@ -143,6 +144,8 @@ describe("converse acknowledgement (T-61)", () => {
     expect(r.spoken.map((s) => s.t)).toEqual([ACK, "Two things."]);
     expect(r.spoken[0]?.at).toBe(ACK_AFTER_MS);
     expect(r.spoken[0]?.at).toBeLessThan(3_000);
+    // thinking -> ack speaking -> thinking while the reply is on its way -> speaking the reply
+    expect(r.states.slice(r.states.indexOf("thinking"), r.states.indexOf("thinking") + 4)).toEqual(["thinking", "speaking", "thinking", "speaking"]);
   });
 
   it("fast reply: no ack, first audio at reply time", async () => {
