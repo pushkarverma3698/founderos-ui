@@ -40,7 +40,16 @@ export type RouterOptions = {
   batchMs?: number;
   decisionBatchMs?: number;
   fallbackMs?: number;
+  /** Public https address of the app (APP_BASE_URL); lets the Telegram fallback carry a tappable link. */
+  appBaseUrl?: string;
 };
+
+/** Where the Telegram fallback sends him: a full link, or words that Telegram will not read as a bot command. */
+export function openText(url: string, appBaseUrl?: string): string {
+  if (!url.startsWith("/")) return `Open ${url}`;
+  if (appBaseUrl) return `Open ${appBaseUrl.replace(/\/+$/, "")}${url}`;
+  return url === "/decide" ? "Open the FounderOS app, Decide tab" : "Open the FounderOS app";
+}
 
 function describe(event: Event): { id: string; row: Omit<Row, "queuedAt"> } | undefined {
   if (event.type === "decision.new") {
@@ -114,7 +123,7 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
     if (overdue.length > 0) {
       const p = digest(overdue);
       try {
-        await opts.telegram(`${p.body} (push not opened in 30 min). Open ${p.url.startsWith("/") ? "FounderOS " + p.url : p.url}`);
+        await opts.telegram(`${p.body} (push not opened in 30 min). ${openText(p.url, opts.appBaseUrl)}`);
         for (const [id] of overdue) file.get().rows[id]!.telegramAt = at; // once per event
         save(file.get());
       } catch (err) {
