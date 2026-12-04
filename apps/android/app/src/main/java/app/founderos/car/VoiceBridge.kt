@@ -38,6 +38,7 @@ class VoiceBridge(private val activity: Activity, private val web: WebView) {
     @JavascriptInterface
     fun startListening(id: String, lang: String) = activity.runOnUiThread {
         if (!trusted()) return@runOnUiThread
+        endStale(id)
         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             beginListen(id, lang)
         } else {
@@ -51,6 +52,14 @@ class VoiceBridge(private val activity: Activity, private val web: WebView) {
         val (id, lang) = waitingPermission ?: return
         waitingPermission = null
         if (granted) beginListen(id, lang) else { emit(id, "error", error = "not-allowed"); emit(id, "end") }
+    }
+
+    /** A new listen replaces the old one: the page is waiting on the old id, so it gets its end before the new one starts. */
+    private fun endStale(newId: String) {
+        val old = activeListen
+        if (old != null && old != newId) { activeListen = null; emit(old, "error", error = "aborted"); emit(old, "end") }
+        val waiting = waitingPermission
+        if (waiting != null && waiting.first != newId) { waitingPermission = null; emit(waiting.first, "error", error = "aborted"); emit(waiting.first, "end") }
     }
 
     private fun beginListen(id: String, lang: String) {
@@ -87,13 +96,18 @@ class VoiceBridge(private val activity: Activity, private val web: WebView) {
     }
 
     @JavascriptInterface
-    fun stopListening() = activity.runOnUiThread { recognizer?.stopListening() }
+    fun stopListening() = activity.runOnUiThread { if (trusted()) recognizer?.stopListening() }
 
     @JavascriptInterface
     fun cancelListening() = activity.runOnUiThread {
-        val id = activeListen
+        if (!trusted()) return@runOnUiThread
         recognizer?.cancel()
-        if (id != null) { activeListen = null; emit(id, "error", error = "aborted"); emit(id, "end") }
+        // A cancel also cancels a listen still waiting on the permission prompt, so a late grant starts nothing.
+        val waiting = waitingPermission
+        waitingPermission = null
+        val id = activeListen
+        activeListen = null
+        for (i in listOfNotNull(waiting?.first, id)) { emit(i, "error", error = "aborted"); emit(i, "end") }
     }
 
     @JavascriptInterface
@@ -111,9 +125,9 @@ class VoiceBridge(private val activity: Activity, private val web: WebView) {
                 if (ttsReady) {
                     tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {}
-                        override fun onDone(utteranceId: String?) { utteranceId?.let { queued.remove(it); emit(it, "spoken") } }
+                        override fun onDone(utteranceId: String?) { utteranceId?.let { activity.runOnUiThread { queued.remove(it); emit(it, "spoken") } } }
                         @Deprecated("Deprecated in Java")
-                        override fun onError(utteranceId: String?) { utteranceId?.let { queued.remove(it); emit(it, "error", error = "tts") } }
+                        override fun onError(utteranceId: String?) { utteranceId?.let { activity.runOnUiThread { queued.remove(it); emit(it, "error", error = "tts") } } }
                     })
                     while (pendingSpeech.isNotEmpty()) pendingSpeech.removeFirst().let { (i, tl) -> say(i, tl.first, tl.second) }
                 } else {
@@ -136,6 +150,7 @@ class VoiceBridge(private val activity: Activity, private val web: WebView) {
 
     @JavascriptInterface
     fun stopSpeaking() = activity.runOnUiThread {
+        if (!trusted()) return@runOnUiThread
         tts?.stop()
         pendingSpeech.clear()
         // The page is waiting on each queued line: tell it they are over so nothing hangs.
