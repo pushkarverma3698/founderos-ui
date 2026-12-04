@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Spoken test of the live app. Run on the Mac (needs a real mic, speakers and `say`); see docs/probe-voice.md.
 import { spawn } from "node:child_process";
-import { parseArgs, buildResult, formatReport, USAGE } from "./probe-voice-lib.mjs";
+import { parseArgs, buildResult, formatReport, isDone, USAGE } from "./probe-voice-lib.mjs";
 
 let opts;
 try {
@@ -47,8 +47,10 @@ try {
   while (Date.now() < deadline) {
     // allow-failopen: no turn rendered yet reads as "nothing heard", which the result then fails with exit 1.
     heard = (await page.locator("[data-testid=os-head]").first().textContent({ timeout: 500 }).catch(() => "")) ?? "";
+    // allow-failopen: no reply rendered yet reads as empty; the loop keeps waiting and the result fails on it.
+    reply = (await page.locator("[data-testid=os-last]").first().textContent({ timeout: 500 }).catch(() => "")) ?? "";
     spoken = await page.evaluate(() => window.__spoken);
-    if (heard.trim() && spoken.length) break;
+    if (isDone({ heard, reply, spoken })) break;
     await page.waitForTimeout(500);
   }
   // allow-failopen: a missing reply or a closed page leaves reply empty or keeps the last spoken list; the report shows that and the exit code still fails on nothing spoken.

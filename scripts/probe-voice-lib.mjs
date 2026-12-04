@@ -3,6 +3,16 @@
 export const DEFAULT_URL = "http://127.0.0.1:18790";
 export const DEFAULT_SAY_CMD = "say -v Rishi";
 export const DEFAULT_TIMEOUT_S = 45;
+/** The holding line the orb says when a reply is slow (apps/web/src/voice/converse.ts ACK; a test keeps them equal). It is not an answer. */
+export const ACK = "One moment, checking.";
+
+const clean = (s) => (s ?? "").replace(/\s+/g, " ").trim();
+const answers = (spoken) => (spoken ?? []).map(clean).filter((s) => s && s !== ACK);
+
+/** Stop polling only once he was heard, the reply is on screen and something other than the holding line was spoken. */
+export function isDone({ heard, reply, spoken }) {
+  return Boolean(clean(heard) && clean(reply) && answers(spoken).length);
+}
 
 /** @param {string[]} argv arguments after `node scripts/probe-voice.mjs` */
 export function parseArgs(argv) {
@@ -33,7 +43,6 @@ export function parseArgs(argv) {
 
 /** Turn what the page showed and said into the result and the exit code. */
 export function buildResult({ heard, reply, spoken, startedMs, endedMs }) {
-  const clean = (s) => (s ?? "").replace(/\s+/g, " ").trim();
   const spokenList = (spoken ?? []).map(clean).filter(Boolean);
   const result = {
     heard: clean(heard),
@@ -44,6 +53,8 @@ export function buildResult({ heard, reply, spoken, startedMs, endedMs }) {
   const problems = [];
   if (!result.heard) problems.push("nothing was heard");
   if (spokenList.length === 0) problems.push("nothing was spoken");
+  else if (answers(spokenList).length === 0) problems.push("only the holding line was spoken, no answer");
+  if (result.heard && !result.reply) problems.push("no reply on screen");
   return { result, problems, exitCode: problems.length ? 1 : 0 };
 }
 
@@ -60,4 +71,4 @@ export function formatReport({ result, problems }) {
 
 export const USAGE = `usage: node scripts/probe-voice.mjs "<phrase>" [--url http://127.0.0.1:18790] [--say-cmd "say -v Rishi"] [--timeout 45] [--headless]
 Plays the phrase into the real mic, taps the orb, prints heard / reply / spoken / seconds.
-Exit 0 only when something was heard and something was spoken.`;
+Exit 0 only when something was heard, a reply is on screen and an answer (not just the holding line) was spoken.`;
