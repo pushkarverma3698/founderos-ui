@@ -76,6 +76,10 @@ class VoiceBridgeTest {
         bridge.speak("s", "hello", "en-US")
         shadowOf(android.os.Looper.getMainLooper()).idle()
         val tts = field("tts") as android.speech.tts.TextToSpeech
+        // The engine never binds under Robolectric, so run the init callback the way Android would: on success, on the main thread.
+        val init = android.speech.tts.TextToSpeech::class.java.getDeclaredField("mInitListener")
+            .apply { isAccessible = true }.get(tts) as android.speech.tts.TextToSpeech.OnInitListener
+        init.onInit(android.speech.tts.TextToSpeech.SUCCESS)
         val listener = android.speech.tts.TextToSpeech::class.java.getDeclaredField("mUtteranceProgressListener")
             .apply { isAccessible = true }.get(tts) as android.speech.tts.UtteranceProgressListener
         @Suppress("UNCHECKED_CAST") val queued = field("queued") as MutableSet<String>
