@@ -45,11 +45,13 @@ try {
   await new Promise((resolve) => say.on("close", resolve));
   const deadline = startedMs + opts.timeoutS * 1000;
   while (Date.now() < deadline) {
+    // allow-failopen: no turn rendered yet reads as "nothing heard", which the result then fails with exit 1.
     heard = (await page.locator("[data-testid=os-head]").first().textContent({ timeout: 500 }).catch(() => "")) ?? "";
     spoken = await page.evaluate(() => window.__spoken);
     if (heard.trim() && spoken.length) break;
     await page.waitForTimeout(500);
   }
+  // allow-failopen: a missing reply or a closed page leaves reply empty or keeps the last spoken list; the report shows that and the exit code still fails on nothing spoken.
   reply = (await page.locator("[data-testid=os-last]").first().textContent({ timeout: 500 }).catch(() => "")) ?? "";
   spoken = await page.evaluate(() => window.__spoken).catch(() => spoken);
 } finally {
