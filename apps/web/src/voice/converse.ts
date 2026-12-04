@@ -5,6 +5,9 @@ export const LISTEN_CAP_MS = 20_000;
 export const SPEAK_BASE_CAP_MS = 6_000;
 export const SPEAK_PER_CHAR_CAP_MS = 90;
 export const MISSED = "I didn't catch that";
+/** A spoken question whose reply is slower than this gets a short acknowledgement, so first audio lands inside 3 s (T-61). */
+export const ACK_AFTER_MS = 1_500;
+export const ACK = "One moment, checking.";
 
 export type Deps = {
   listen: () => Listening | undefined;
@@ -37,6 +40,27 @@ function capped<T>(p: Promise<T>, ms: number, onTimeout: () => void, fallback: T
 
 export function speakCapped(d: Pick<Deps, "speak" | "stopSpeaking">, text: string): Promise<void> {
   return capped(d.speak(text), SPEAK_BASE_CAP_MS + SPEAK_PER_CHAR_CAP_MS * text.length, d.stopSpeaking, undefined);
+}
+
+/**
+ * Hand `said` to onHeard. If the reply is not back after ACK_AFTER_MS, say ACK once; the real reply is spoken after it ends.
+ * The ack is not a turn: it never counts toward auto-listen and is skipped when the reply wins the race.
+ */
+async function answer(d: Deps, said: string): Promise<{ reply: string | void; ack?: Promise<void> }> {
+  const work = Promise.resolve(d.onHeard(said));
+  let ack: Promise<void> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      if (d.alive()) {
+        d.setState("speaking");
+        ack = speakCapped(d, ACK);
+      }
+      resolve();
+    }, ACK_AFTER_MS);
+  });
+  const reply = await Promise.race([work, slow.then(() => work)]).finally(() => clearTimeout(timer));
+  return { reply, ack };
 }
 
 /**
@@ -88,7 +112,9 @@ export async function converse(d: Deps, opening?: string): Promise<void> {
 
     d.setHeard(said);
     d.setState("thinking");
-    const reply = await d.onHeard(said);
+    const { reply, ack } = await answer(d, said);
+    if (!d.alive()) return;
+    if (ack) await ack;
     if (!d.alive()) return;
     if (!reply) return idle();
     d.setState("speaking");

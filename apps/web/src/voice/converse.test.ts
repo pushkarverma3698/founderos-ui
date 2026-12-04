@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { converse, LISTEN_CAP_MS, MISSED, speakCapped, type Deps } from "./converse.js";
+import { ACK, ACK_AFTER_MS, converse, LISTEN_CAP_MS, MISSED, speakCapped, type Deps } from "./converse.js";
 import type { Listening } from "./listen.js";
 
 const heardOnce = (text: string): Listening => ({ done: Promise.resolve(text), stop: () => {}, cancel: () => {} });
@@ -109,5 +109,63 @@ describe("converse", () => {
       expect(cancel).toHaveBeenCalledTimes(2);
       expect(r.handled).toEqual([]);
     });
+  });
+});
+
+describe("converse acknowledgement (T-61)", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  function slowRig(replyMs: number, pendingAfter = false) {
+    const spoken: { t: string; at: number }[] = [];
+    const start = Date.now();
+    let listens = 0;
+    const d: Deps = {
+      listen: () => (listens++ === 0 ? heardOnce("what needs me today") : undefined),
+      speak: async (t) => void spoken.push({ t, at: Date.now() - start }),
+      stopSpeaking: () => {},
+      onHeard: () => new Promise((r) => setTimeout(() => r("Two things."), replyMs)),
+      hasPending: () => pendingAfter,
+      alive: () => true,
+      setState: () => {},
+      setHeard: () => {},
+      setProblem: () => {},
+      setSession: () => {},
+    };
+    return { d, spoken, listens: () => listens };
+  }
+
+  it("slow reply: ack at 1.5 s (first audio well under 3 s), then the reply", async () => {
+    const r = slowRig(20_000);
+    const p = converse(r.d);
+    await vi.advanceTimersByTimeAsync(20_000);
+    await p;
+    expect(r.spoken.map((s) => s.t)).toEqual([ACK, "Two things."]);
+    expect(r.spoken[0]?.at).toBe(ACK_AFTER_MS);
+    expect(r.spoken[0]?.at).toBeLessThan(3_000);
+  });
+
+  it("fast reply: no ack, first audio at reply time", async () => {
+    const r = slowRig(400);
+    const p = converse(r.d);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await p;
+    expect(r.spoken.map((s) => s.t)).toEqual(["Two things."]);
+    expect(r.spoken[0]?.at).toBe(400);
+  });
+
+  it("the ack does not trigger auto-listen; the real reply with a pending card does, once", async () => {
+    const r = slowRig(5_000);
+    const p = converse(r.d);
+    await vi.advanceTimersByTimeAsync(1_600);
+    expect(r.listens()).toBe(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await p;
+    expect(r.listens()).toBe(1);
+    const q = slowRig(5_000, true);
+    const p2 = converse(q.d);
+    await vi.advanceTimersByTimeAsync(20_000);
+    await p2;
+    expect(q.listens()).toBe(2);
   });
 });
