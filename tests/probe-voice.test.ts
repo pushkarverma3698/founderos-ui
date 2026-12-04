@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildResult, formatReport, parseArgs, DEFAULT_URL, DEFAULT_SAY_CMD } from "../scripts/probe-voice-lib.mjs";
+import { ACK, buildResult, formatReport, isDone, parseArgs, DEFAULT_URL, DEFAULT_SAY_CMD } from "../scripts/probe-voice-lib.mjs";
+import { ACK as WEB_ACK } from "../apps/web/src/voice/converse.js";
 
 describe("probe-voice parseArgs", () => {
   it("defaults the url and say command", () => {
@@ -46,5 +47,23 @@ describe("probe-voice buildResult", () => {
   it("prints the four fields", () => {
     const out = formatReport(buildResult({ heard: "a", reply: "b", spoken: ["c"], startedMs: 0, endedMs: 2000 }));
     expect(out).toMatch(/heard:\s+a\nreply:\s+b\nspoken:\s+"c"\nseconds: 2\nOK/);
+  });
+});
+
+describe("probe-voice holding line (T-68)", () => {
+  it("uses the same holding line as the orb", () => {
+    expect(ACK).toBe(WEB_ACK);
+  });
+  it("is not done, and fails, when only the holding line was spoken", () => {
+    const seen = { heard: "what needs me today", reply: "", spoken: [ACK] };
+    expect(isDone(seen)).toBe(false);
+    const r = buildResult({ ...seen, startedMs: 0, endedMs: 2000 });
+    expect(r.exitCode).toBe(1);
+    expect(r.problems).toEqual(["only the holding line was spoken, no answer", "no reply on screen"]);
+  });
+  it("is done, and passes, once the real reply is on screen and spoken after the holding line", () => {
+    const seen = { heard: "what needs me today", reply: "Two things.", spoken: [ACK, "Two things."] };
+    expect(isDone(seen)).toBe(true);
+    expect(buildResult({ ...seen, startedMs: 0, endedMs: 9000 }).exitCode).toBe(0);
   });
 });
