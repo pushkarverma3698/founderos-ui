@@ -91,9 +91,16 @@ export function createGithub(exec: Exec, logOnce: LogOnce, client: GhClient = cr
     /** Completed runs that ended red on any of `branches`, newest first. One call per repo whatever the branch count. Throws on an unreadable repo so the caller can retry next poll. */
     async failedRuns(repo: string, branches: string[]): Promise<FailedRun[]> {
       const body = await get(`repos/${repo}/actions/runs?status=completed&per_page=100`, TTL.runs);
+      const runs = (isRecord(body) && Array.isArray(body.workflow_runs) ? body.workflow_runs : []).filter(isRecord);
+      // A failure is cleared by a newer success of the same workflow on the same branch; skipped, cancelled and neutral runs clear nothing.
+      const wf = (r: Record<string, unknown>): string => `${String(r.head_branch)}|${typeof r.workflow_id === "number" ? r.workflow_id : r.name}`;
+      const at = (r: Record<string, unknown>): number => (typeof r.created_at === "string" ? Date.parse(r.created_at) : NaN);
+      const newer = (a: Record<string, unknown>, b: Record<string, unknown>): boolean => (Number.isNaN(at(a)) || Number.isNaN(at(b)) ? Number(a.run_number) > Number(b.run_number) : at(a) > at(b));
+      const greens = runs.filter((r) => r.conclusion === "success");
       const out: FailedRun[] = [];
-      for (const r of isRecord(body) && Array.isArray(body.workflow_runs) ? body.workflow_runs : []) {
-        if (isRecord(r) && typeof r.head_branch === "string" && branches.includes(r.head_branch) && typeof r.id === "number" && typeof r.conclusion === "string" && FAILED.has(r.conclusion) && r.conclusion !== "cancelled" && typeof r.html_url === "string" && typeof r.updated_at === "string") {
+      for (const r of runs) {
+        if (typeof r.head_branch === "string" && branches.includes(r.head_branch) && typeof r.id === "number" && typeof r.conclusion === "string" && FAILED.has(r.conclusion) && r.conclusion !== "cancelled" && typeof r.html_url === "string" && typeof r.updated_at === "string") {
+          if (greens.some((g) => wf(g) === wf(r) && newer(g, r))) continue;
           out.push({ id: r.id, name: typeof r.name === "string" ? r.name : "CI", url: r.html_url, branch: r.head_branch, completedAt: r.updated_at });
         }
       }
