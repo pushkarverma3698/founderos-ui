@@ -15,11 +15,19 @@ describe("toDecision placeholder filter (T-65)", () => {
     expect(toDecision("orbit", row(`needs founder: ${q}`), NOW)?.question).toBe(q);
   });
 
+  it("shows a real question written after the generated prefix (T-70)", () => {
+    const after = [
+      "waits on a decision (the vendor) - should we pay Bob? (yes/no)",
+      "waits on a decision ('x'); answer with tracker unblock T-2 --note 'a' or which region 'b'",
+    ];
+    for (const q of after) expect(toDecision("orbit", row(`needs founder: ${q}`), NOW)?.question).toBe(q);
+  });
+
   it("still hides the generated placeholders", () => {
     const gen = [
       "needs founder: waits on a decision",
       "needs founder: waits on a decision ('Needs his'); answer with tracker unblock T-2 --note '<what done looks like>'",
-      "needs founder: waits on a decision (\"it's his\"); answer with tracker unblock T-2 --note '<x>'",
+      "needs founder: waits on a decision (\"it's his\"); answer with tracker unblock T-2 --note '<what done looks like>'",
       "needs founder: no acceptance criteria; answer with tracker unblock T-2 --note '<what done looks like>'",
     ];
     for (const b of gen) expect(toDecision("orbit", row(b), NOW)).toBeUndefined();
