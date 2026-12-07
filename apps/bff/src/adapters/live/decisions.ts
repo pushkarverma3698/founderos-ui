@@ -23,8 +23,8 @@ const iso = (s: string | undefined, fallback: number): string => {
   return new Date(Number.isNaN(t) ? fallback : t).toISOString();
 };
 
-/** A row whose blocker is empty or is exactly the text `tracker` generates ("waits on a decision (...); answer with tracker unblock T-n --note '...'") carries no question. Anchored both ends so a real question that merely starts with or mentions those words still shows. */
-const PLACEHOLDER = /^(?:waits on a decision(?: \(.*?\))?(?:; answer with tracker unblock \S+ --note '.*')?|waiting on a decision|needs the founder)\.?$/i;
+/** A row whose blocker is empty or is exactly the text `tracker` generates ("waits on a decision (...)" or "no acceptance criteria", then "; answer with tracker unblock T-n --note '...'") carries no question. Anchored both ends so a real question that merely starts with or mentions those words still shows. */
+const PLACEHOLDER = /^(?:(?:waits on a decision(?: \(.*?\))?|no acceptance criteria)(?:; answer with tracker unblock \S+ --note '.*')?|waiting on a decision|needs the founder)\.?$/i;
 const NOTE_JUNK = /^(none|n\/a|-)\.?$/i;
 
 /** The question and default written in the row's `Decisions:` note, when the blocker has none. */

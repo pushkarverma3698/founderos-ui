@@ -20,6 +20,7 @@ describe("toDecision placeholder filter (T-65)", () => {
       "needs founder: waits on a decision",
       "needs founder: waits on a decision ('Needs his'); answer with tracker unblock T-2 --note '<what done looks like>'",
       "needs founder: waits on a decision (\"it's his\"); answer with tracker unblock T-2 --note '<x>'",
+      "needs founder: no acceptance criteria; answer with tracker unblock T-2 --note '<what done looks like>'",
     ];
     for (const b of gen) expect(toDecision("orbit", row(b), NOW)).toBeUndefined();
   });
