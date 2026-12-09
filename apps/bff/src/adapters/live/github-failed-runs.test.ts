@@ -36,3 +36,15 @@ describe("failedRuns: a later green run clears the alert", () => {
     expect(await failed([a, b])).toEqual([]);
   });
 });
+
+describe("greenWorkflows (T-71)", () => {
+  const green = async (runs: Run[]) => {
+    const get: GhClient["get"] = async () => ({ workflow_runs: runs.map((r) => ({ ...r, html_url: "https://example.invalid/r", updated_at: "2026-12-04T06:00:00Z" })) });
+    const client: GhClient = { get, live: async () => ({}), limit: async () => null, isLimitError: () => false };
+    return createGithub(async () => "", () => undefined, client).greenWorkflows("o/r", ["beta"]);
+  };
+  it("lists a workflow only when its newest run succeeded", async () => {
+    expect(await green([run(2, { conclusion: "success", created_at: "2026-12-04T05:00:00Z" }), run(1)])).toEqual([{ name: "Staging E2E", branch: "beta" }]);
+    expect(await green([run(1, { conclusion: "success", created_at: "2026-12-04T03:00:00Z" }), run(2)])).toEqual([]);
+  });
+});
