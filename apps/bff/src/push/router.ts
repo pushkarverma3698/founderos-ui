@@ -120,7 +120,8 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
         }
       }
       // Mark pushed even when nothing was delivered (push off, no subscriber), so the 30 minute Telegram clock starts.
-      for (const [id] of pending) log.rows[id]!.pushedAt = at;
+      // A row can vanish while a send is awaited (a ci.green deletes it); skip it rather than recreate it.
+      for (const [id] of pending) if (log.rows[id]) log.rows[id].pushedAt = at;
       if (delivered) log.lastPushAt = at;
       save(log);
     }
@@ -131,7 +132,10 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
       const p = digest(overdue);
       try {
         await opts.telegram(`${p.body} (push not opened in 30 min). ${openText(p.url, opts.appBaseUrl)}`);
-        for (const [id] of overdue) file.get().rows[id]!.telegramAt = at; // once per event
+        for (const [id] of overdue) {
+          const row = file.get().rows[id];
+          if (row) row.telegramAt = at; // once per event; a row cleared meanwhile stays cleared
+        }
         save(file.get());
       } catch (err) {
         // allow-failopen: the row stays unsent, so the next tick retries the Telegram message
