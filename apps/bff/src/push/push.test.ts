@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import webpush from "web-push";
@@ -224,3 +224,61 @@ describe("push routes", () => {
   });
 });
 
+
+describe("T-71 one CI red alert per red workflow", () => {
+  const wf = (runId: number, o: { workflow?: string; branch?: string; project?: string } = {}): Event => {
+    const workflow = o.workflow ?? "Promotion gate";
+    const branch = o.branch ?? "beta";
+    return { type: "ci.red", at: "2026-12-01T12:00:00Z", projectId: o.project ?? "oplify-api", runId, workflow, branch, run: { title: `${workflow} on ${branch}`, url: `https://github.com/o/r/actions/runs/${runId}` } } as Event;
+  };
+  const green = (o: { workflow?: string; branch?: string } = {}): Event =>
+    ({ type: "ci.green", at: "2026-12-01T13:00:00Z", projectId: "oplify-api", workflow: o.workflow ?? "Promotion gate", branch: o.branch ?? "beta" }) as Event;
+  const rows = (file: string) => Object.keys(JSON.parse(readFileSync(file, "utf8")).rows);
+  const fileIn = () => join(mkdtempSync(join(tmpdir(), "t71-")), "log.json");
+
+  it("queues one row for 13 red runs of the same workflow and branch (before the fix: 13)", async () => {
+    const file = fileIn();
+    const { router } = setup({ file });
+    const accepted = Array.from({ length: 13 }, (_, i) => router.ingest(wf(100 + i)));
+    await router.flush();
+    console.log(`T-71 queued rows after 13 red runs: ${rows(file).length}`);
+    expect(accepted.filter(Boolean)).toHaveLength(1);
+    expect(rows(file)).toHaveLength(1);
+  });
+  it("keeps other workflows, branches and projects apart", () => {
+    const { router } = setup();
+    expect(router.ingest(wf(1))).toBe(true);
+    expect(router.ingest(wf(2, { workflow: "Staging E2E" }))).toBe(true);
+    expect(router.ingest(wf(3, { branch: "main" }))).toBe(true);
+    expect(router.ingest(wf(4, { project: "other" }))).toBe(true);
+  });
+  it("a green event clears it, so the next red alerts again", async () => {
+    const { router } = setup();
+    expect(router.ingest(wf(1))).toBe(true);
+    expect(router.ingest(wf(2))).toBe(false);
+    router.ingest(green());
+    expect(router.ingest(wf(3))).toBe(true);
+    expect(router.ingest(wf(4))).toBe(false);
+  });
+  it("sends one Telegram fallback with project, workflow, branch and the run link", async () => {
+    const { router, telegram } = setup({ appBaseUrl: "https://app.example.test" });
+    for (let i = 0; i < 5; i++) router.ingest(wf(100 + i));
+    await router.tick(T0);
+    await router.tick(T0 + 30 * MIN);
+    await router.tick(T0 + 90 * MIN);
+    expect(telegram).toHaveBeenCalledTimes(1);
+    const text = telegram.mock.calls[0]![0];
+    expect(text).toContain("oplify-api");
+    expect(text).toContain("Promotion gate");
+    expect(text).toContain("beta");
+    expect(text).toContain("https://github.com/o/r/actions/runs/100");
+  });
+  it("a decision fallback names the project and links /decide", async () => {
+    const { router, telegram } = setup({ appBaseUrl: "https://app.example.test" });
+    router.ingest({ ...(decision("d1", "Pick one") as Extract<Event, { type: "decision.new" }>), decision: { ...(decision("d1", "Pick one") as Extract<Event, { type: "decision.new" }>).decision, projectId: "oplify-api" } });
+    await router.tick(T0);
+    await router.tick(T0 + 30 * MIN);
+    expect(telegram.mock.calls[0]![0]).toContain("oplify-api");
+    expect(telegram.mock.calls[0]![0]).toContain("https://app.example.test/decide");
+  });
+});

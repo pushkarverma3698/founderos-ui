@@ -43,7 +43,7 @@ describe("ci.red from branch runs", () => {
       const stop = router.start(adapter);
       await vi.advanceTimersByTimeAsync(POLL * 3);
       expect(sent).toHaveLength(1);
-      expect(sent[0]!.body).toBe("CI red: CI on beta");
+      expect(sent[0]!.body).toBe("CI red in lantern: CI on beta");
       expect(sent[0]!.url).toBe("https://github.com/example-org/lantern/actions/runs/9003");
       stop();
     } finally {
