@@ -201,10 +201,16 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
           logOnce(`runs:${p.repo}`, `gh runs ${p.repo}: ${String(err)}`);
           continue;
         }
+        try {
+          for (const g of await github.greenWorkflows(p.repo, [p.base, "main"])) for (const l of listeners) l({ type: "ci.green", at: new Date(now()).toISOString(), projectId: p.project, workflow: g.name, branch: g.branch });
+        } catch (err) {
+          // allow-failopen: a missed green only leaves an alert armed one more poll
+          logOnce(`green:${p.repo}`, `gh green ${p.repo}: ${String(err)}`);
+        }
         for (const r of runs) {
           if (seenRuns.has(key(r.id)) || Date.parse(r.completedAt) < startedAt) continue;
           seenRuns.set(key(r.id), now());
-          for (const l of listeners) l({ type: "ci.red", at: r.completedAt, projectId: p.project, runId: r.id, run: { title: `${r.name} on ${r.branch}`, url: r.url } });
+          for (const l of listeners) l({ type: "ci.red", at: r.completedAt, projectId: p.project, runId: r.id, workflow: r.name, branch: r.branch, run: { title: `${r.name} on ${r.branch}`, url: r.url } });
         }
       }
       while (seenRuns.size > SEEN_RUNS_CAP) seenRuns.delete(seenRuns.keys().next().value as string);

@@ -15,7 +15,7 @@ export const FALLBACK_MS = 30 * 60_000;
 
 type Kind = "decision" | "ci";
 /** One row per event id, on disk. An id with a row is never queued again, so a restart resends nothing. */
-type Row = { kind: Kind; text: string; url: string; queuedAt: number; pushedAt?: number; openedAt?: number; telegramAt?: number };
+type Row = { key?: string; kind: Kind; text: string; url: string; queuedAt: number; pushedAt?: number; openedAt?: number; telegramAt?: number };
 type Log = { rows: Record<string, Row>; lastPushAt?: number };
 
 export type PushRouter = {
@@ -51,13 +51,20 @@ export function openText(url: string, appBaseUrl?: string): string {
   return url === "/decide" ? "Open the FounderOS app, Decide tab" : "Open the FounderOS app";
 }
 
+const ciKey = (project: string, workflow: string, branch: string) => `ci:${project}:wf:${workflow}:${branch}`;
+
 function describe(event: Event): { id: string; row: Omit<Row, "queuedAt"> } | undefined {
   if (event.type === "decision.new") {
     const d = event.decision;
-    return { id: `decision:${d.id}`, row: { kind: "decision", text: d.title, url: "/decide" } };
+    return { id: `decision:${d.id}`, row: { kind: "decision", text: `${d.projectId}: ${d.title}`, url: "/decide" } };
   }
   if (event.type === "ci.red") {
     const { pr, run } = event;
+    // One alert per workflow and branch while it stays red; a green event (see ingest) re-arms it.
+    if (event.runId !== undefined && run && event.workflow && event.branch) {
+      const key = ciKey(event.projectId, event.workflow, event.branch);
+      return { id: key, row: { key, kind: "ci", text: `CI red in ${event.projectId}: ${event.workflow} on ${event.branch}`, url: run.url } };
+    }
     if (event.runId !== undefined && run) return { id: `ci:${event.projectId}:run:${event.runId}`, row: { kind: "ci", text: `CI red: ${run.title}`, url: run.url } };
     if (!pr) return undefined;
     return { id: `ci:${event.projectId}:${pr.number}`, row: { kind: "ci", text: `CI red on #${pr.number} ${pr.title}`, url: pr.url } };
@@ -113,7 +120,8 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
         }
       }
       // Mark pushed even when nothing was delivered (push off, no subscriber), so the 30 minute Telegram clock starts.
-      for (const [id] of pending) log.rows[id]!.pushedAt = at;
+      // A row can vanish while a send is awaited (a ci.green deletes it); skip it rather than recreate it.
+      for (const [id] of pending) if (log.rows[id]) log.rows[id].pushedAt = at;
       if (delivered) log.lastPushAt = at;
       save(log);
     }
@@ -124,7 +132,10 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
       const p = digest(overdue);
       try {
         await opts.telegram(`${p.body} (push not opened in 30 min). ${openText(p.url, opts.appBaseUrl)}`);
-        for (const [id] of overdue) file.get().rows[id]!.telegramAt = at; // once per event
+        for (const [id] of overdue) {
+          const row = file.get().rows[id];
+          if (row) row.telegramAt = at; // once per event; a row cleared meanwhile stays cleared
+        }
         save(file.get());
       } catch (err) {
         // allow-failopen: the row stays unsent, so the next tick retries the Telegram message
@@ -135,9 +146,17 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
 
   return {
     ingest(event) {
+      const log = file.get();
+      if (event.type === "ci.green") {
+        const key = ciKey(event.projectId, event.workflow, event.branch);
+        if (log.rows[key]) {
+          delete log.rows[key];
+          save(log);
+        }
+        return false;
+      }
       const d = describe(event);
       if (!d) return false;
-      const log = file.get();
       if (log.rows[d.id]) return false;
       log.rows[d.id] = { ...d.row, queuedAt: now() };
       save(log);

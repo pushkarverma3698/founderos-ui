@@ -4,6 +4,7 @@ import { createGhClient, type GhClient } from "./gh-client.js";
 import type { ReleaseInput } from "./release.js";
 
 export type FailedRun = { id: number; name: string; url: string; branch: string; completedAt: string };
+export type GreenRun = { name: string; branch: string };
 export type OpenPr = PrRef & { openedAt: string };
 export type MergedPr = PrRef & { mergedAt: string };
 const FAILED = new Set(["failure", "timed_out", "cancelled", "action_required", "startup_failure"]);
@@ -105,6 +106,21 @@ export function createGithub(exec: Exec, logOnce: LogOnce, client: GhClient = cr
         }
       }
       return out;
+    },
+    /** Workflows whose newest completed run on one of `branches` succeeded. Shares the cached runs call with failedRuns. */
+    async greenWorkflows(repo: string, branches: string[]): Promise<GreenRun[]> {
+      const body = await get(`repos/${repo}/actions/runs?status=completed&per_page=100`, TTL.runs);
+      const runs = (isRecord(body) && Array.isArray(body.workflow_runs) ? body.workflow_runs : []).filter(isRecord);
+      const at = (r: Record<string, unknown>): number => (typeof r.created_at === "string" ? Date.parse(r.created_at) : NaN);
+      const newest = new Map<string, Record<string, unknown>>();
+      for (const r of runs) {
+        if (typeof r.head_branch !== "string" || !branches.includes(r.head_branch) || typeof r.name !== "string") continue;
+        if (r.conclusion !== "success" && !(typeof r.conclusion === "string" && FAILED.has(r.conclusion) && r.conclusion !== "cancelled")) continue;
+        const k = `${r.head_branch}|${r.name}`;
+        const cur = newest.get(k);
+        if (!cur || at(r) > at(cur) || (Number.isNaN(at(r)) && Number(r.run_number) > Number(cur.run_number))) newest.set(k, r);
+      }
+      return [...newest.values()].filter((r) => r.conclusion === "success").map((r) => ({ name: String(r.name), branch: String(r.head_branch) }));
     },
     /** Open, non-draft PRs that no auto-merge will land: the ones waiting for a human. One call per repo; an unreadable repo gives none, logged once. */
     async openPrs(repo: string): Promise<OpenPr[]> {
