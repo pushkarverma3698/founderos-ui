@@ -30,7 +30,7 @@ describe("ci.green while a send is in flight (T-72)", () => {
     const telegram = vi.fn(async () => {
       ref.router?.ingest(green);
     });
-    const router = createPushRouter({ subs: createSubscriptionStore(), telegram });
+    const router = createPushRouter({ subs: createSubscriptionStore(), telegram, fallbackKinds: ["ci"] });
     ref.router = router;
     router.ingest(red(1));
     await router.tick(1_000_000);
