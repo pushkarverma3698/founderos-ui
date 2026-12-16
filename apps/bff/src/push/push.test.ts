@@ -68,11 +68,12 @@ describe("T-66 telegram fallback text", () => {
     expect(text).toContain("Open https://app.example.test/decide");
     expect(text).not.toMatch(COMMAND);
     const ci = await fallback([red(1), red(2)], "https://app.example.test");
-    expect(ci).toContain("https://app.example.test/decide");
+    expect(ci).toContain("https://github.com/x/y/pull/1");
+    expect(ci).toContain("https://github.com/x/y/pull/2");
     expect(ci).not.toMatch(COMMAND);
   });
   it("names the place in words, with no /command token, when no app URL is set", async () => {
-    for (const events of [[decision("d1")], [decision("d1"), decision("d2")], [red(1), red(2)]]) {
+    for (const events of [[decision("d1")], [decision("d1"), decision("d2")]]) {
       const text = await fallback(events);
       expect(text).toContain("Open the FounderOS app, Decide tab");
       expect(text).not.toMatch(COMMAND);
@@ -280,5 +281,54 @@ describe("T-71 one CI red alert per red workflow", () => {
     await router.tick(T0 + 30 * MIN);
     expect(telegram.mock.calls[0]![0]).toContain("oplify-api");
     expect(telegram.mock.calls[0]![0]).toContain("https://app.example.test/decide");
+  });
+
+  it("green keeps the row in the log with clearedAt, and a later red replaces it and alerts again", async () => {
+    const file = fileIn();
+    const { router, sent } = setup({ file });
+    expect(router.ingest(wf(1))).toBe(true);
+    await router.tick(T0);
+    router.ingest(green());
+    await router.flush();
+    const key = "ci:oplify-api:wf:Promotion gate:beta";
+    const cleared = JSON.parse(readFileSync(file, "utf8")).rows[key];
+    expect(cleared.clearedAt).toBeTypeOf("number");
+    expect(router.ingest(wf(2))).toBe(true);
+    await router.flush();
+    const row = JSON.parse(readFileSync(file, "utf8")).rows[key];
+    expect(rows(file)).toHaveLength(1);
+    expect(row.clearedAt).toBeUndefined();
+    expect(row.pushedAt).toBeUndefined();
+    expect(row.url).toContain("/runs/2");
+    await router.tick(T0 + 11 * MIN);
+    expect(sent).toHaveLength(2);
+  });
+  it("a row cleared before the fallback sends no Telegram", async () => {
+    const { router, telegram } = setup();
+    router.ingest(wf(1));
+    await router.tick(T0);
+    router.ingest(green());
+    await router.tick(T0 + 30 * MIN);
+    expect(telegram).not.toHaveBeenCalled();
+  });
+  it("a row cleared before its push is not pushed", async () => {
+    const { router, sent } = setup();
+    router.ingest(wf(1));
+    router.ingest(green());
+    await router.tick(T0);
+    expect(sent).toHaveLength(0);
+  });
+  it("two overdue CI rows make one Telegram message with both repos and both run URLs", async () => {
+    const { router, telegram, sent } = setup({ appBaseUrl: "https://app.example.test" });
+    router.ingest(wf(11, { project: "oplify-app", workflow: "Staging E2E" }));
+    router.ingest(wf(22, { project: "oplify-api" }));
+    await router.tick(T0);
+    await router.tick(T0 + 30 * MIN);
+    expect(sent[0]!.body).toBe("CI red in 2 workflows");
+    expect(telegram).toHaveBeenCalledTimes(1);
+    const text = telegram.mock.calls[0]![0];
+    console.log(`T-71 telegram text:\n${text}`);
+    expect(text).toContain("CI red in oplify-app: Staging E2E on beta https://github.com/o/r/actions/runs/11");
+    expect(text).toContain("CI red in oplify-api: Promotion gate on beta https://github.com/o/r/actions/runs/22");
   });
 });
