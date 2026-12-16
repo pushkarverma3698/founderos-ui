@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 // Invented coordinates, not a real place.
 test("watch: the drive log shows the park spot as a map link, and the trips", async ({ page, request }, info) => {

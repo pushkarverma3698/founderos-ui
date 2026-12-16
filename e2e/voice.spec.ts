@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 /** A private, in-page queue so these tests do not depend on how many decisions the shared mock BFF has left. */
 async function mockQueue(page: Page, reasons: string[]): Promise<void> {

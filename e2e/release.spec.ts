@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test("release: the sheet shows the line, Merge now asks for a card, the Brief carries the line", async ({ page }, info) => {
   await page.goto("/watch?project=lantern");

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 type Probe = Window & { __heard?: string[]; __spoken?: string[]; __wake?: number };
 type Row = { id: string; projectId: string; taskId: string; title: string; question: string; default: string; reason: string; reversible: boolean; askedAt: string; status: string };
