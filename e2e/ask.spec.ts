@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test("ask: preview, edit, file, then Build now once", async ({ page }, info) => {
   // Phone and desktop share one BFF, so each picks its own project: the second Build now on one project would rightly say "Already running".

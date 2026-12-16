@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 const demo = `http://localhost:${process.env.E2E_DEMO_PORT ?? "8792"}/demo`;
 
