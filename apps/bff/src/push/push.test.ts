@@ -96,7 +96,7 @@ describe("push router", () => {
     expect(sent).toHaveLength(1); // held back
     await router.tick(T0 + 10 * MIN);
     expect(sent).toHaveLength(2);
-    expect(sent[1]!.body).toBe("CI red on 2 PRs");
+    expect(sent[1]!.body).toBe("CI red in 2 workflows");
     expect(sent[1]!.body).not.toContain("\n");
     await router.tick(T0 + 25 * MIN);
     expect(sent).toHaveLength(2);
