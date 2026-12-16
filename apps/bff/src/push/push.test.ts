@@ -22,13 +22,15 @@ const decision = (id: string, title = `Q ${id}`): Event => ({
 });
 const red = (n: number): Event => ({ type: "ci.red", at: "2026-12-01T12:00:00Z", projectId: "p", pr: { number: n, title: "Fix login", url: `https://github.com/x/y/pull/${n}` } });
 
-function setup(opts: { file?: string; withSub?: boolean; appBaseUrl?: string } = {}) {
+const BOTH = ["decision", "ci"] as const;
+/** fallbackKinds defaults to BOTH here so the fallback mechanics stay tested; the T-75 block tests the real default. */
+function setup(opts: { file?: string; withSub?: boolean; appBaseUrl?: string; fallbackKinds?: readonly ("decision" | "ci")[] } = {}) {
   const sent: PushPayload[] = [];
   const sender: PushSender = async (_s, p) => (sent.push(p), "sent");
   const subs = createSubscriptionStore();
   if (opts.withSub !== false) subs.add(sub(1));
   const telegram = vi.fn<(text: string) => Promise<void>>(async () => {});
-  const router = createPushRouter({ sender, subs, telegram, file: opts.file, appBaseUrl: opts.appBaseUrl });
+  const router = createPushRouter({ sender, subs, telegram, file: opts.file, appBaseUrl: opts.appBaseUrl, fallbackKinds: opts.fallbackKinds ?? BOTH });
   return { router, sent, telegram, subs };
 }
 
@@ -280,5 +282,44 @@ describe("T-71 one CI red alert per red workflow", () => {
     await router.tick(T0 + 30 * MIN);
     expect(telegram.mock.calls[0]![0]).toContain("oplify-api");
     expect(telegram.mock.calls[0]![0]).toContain("https://app.example.test/decide");
+  });
+});
+
+describe("T-75 no Telegram fallback for decisions or red CI by default", () => {
+  it("an unopened decision and red CI send no Telegram, ever", async () => {
+    const { router, telegram, sent } = setup({ fallbackKinds: [] });
+    router.ingest(decision("d1"));
+    router.ingest(red(1));
+    await router.tick(T0);
+    await router.tick(T0 + 31 * MIN);
+    await router.tick(T0 + 24 * 60 * MIN);
+    await router.flush();
+    expect(sent).toHaveLength(1); // the web push itself still goes out
+    expect(telegram).not.toHaveBeenCalled();
+  });
+  it("with no subscriber either, still no Telegram", async () => {
+    const { router, telegram } = setup({ withSub: false, fallbackKinds: [] });
+    router.ingest(decision("d1"));
+    await router.tick(T0);
+    await router.tick(T0 + 31 * MIN);
+    expect(telegram).not.toHaveBeenCalled();
+  });
+  it("is the router default", async () => {
+    const telegram = vi.fn(async () => {});
+    const router = createPushRouter({ subs: createSubscriptionStore(), telegram });
+    router.ingest(decision("d1"));
+    router.ingest(red(2));
+    await router.tick(T0);
+    await router.tick(T0 + 31 * MIN);
+    expect(telegram).not.toHaveBeenCalled();
+  });
+  it("only the listed kinds fall back", async () => {
+    const { router, telegram } = setup({ fallbackKinds: ["ci"] });
+    router.ingest(decision("d1"));
+    router.ingest(red(3));
+    await router.tick(T0);
+    await router.tick(T0 + 31 * MIN);
+    expect(telegram).toHaveBeenCalledTimes(1);
+    expect(telegram.mock.calls[0]![0]).not.toContain("Decision");
   });
 });
