@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 const count = async (page: Page) => Number((await page.getByTestId("chip").innerText()).match(/\d+/)?.[0]);
 

@@ -42,6 +42,11 @@ export type RouterOptions = {
   fallbackMs?: number;
   /** Public https address of the app (APP_BASE_URL); lets the Telegram fallback carry a tappable link. */
   appBaseUrl?: string;
+  /**
+   * Kinds whose unopened push goes to Telegram after fallbackMs. Default none (T-75): decisions are Telegram cards
+   * from FounderOS already and red CI is agent work, so neither may message the founder from here.
+   */
+  fallbackKinds?: readonly Kind[];
 };
 
 /** Where the Telegram fallback sends him: a full link, or words that Telegram will not read as a bot command. */
@@ -95,6 +100,7 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
   const batchMs = opts.batchMs ?? BATCH_MS;
   const decisionBatchMs = opts.decisionBatchMs ?? DECISION_BATCH_MS;
   const fallbackMs = opts.fallbackMs ?? FALLBACK_MS;
+  const fallbackKinds = opts.fallbackKinds ?? [];
   const file = createJsonFile<Log>(opts.file, () => ({ rows: {} }), "push-log");
   let busy: Promise<void> = Promise.resolve();
 
@@ -126,7 +132,7 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
       save(log);
     }
     const overdue = Object.entries(file.get().rows).filter(
-      ([, r]) => r.pushedAt !== undefined && r.openedAt === undefined && r.telegramAt === undefined && at - r.pushedAt >= fallbackMs,
+      ([, r]) => fallbackKinds.includes(r.kind) && r.pushedAt !== undefined && r.openedAt === undefined && r.telegramAt === undefined && at - r.pushedAt >= fallbackMs,
     );
     if (overdue.length > 0) {
       const p = digest(overdue);

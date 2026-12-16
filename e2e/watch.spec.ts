@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 // The mock BFF emits run.started, merge and decision.new in turn. The first merge a page sees is the one emitted event we assert on.
 async function firstMerge(page: Page) {
