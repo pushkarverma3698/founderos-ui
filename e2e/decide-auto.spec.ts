@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 test("decide: reversible defaults are one batch line, not cards; Hold turns them back into cards", async ({ page }, info) => {
   await page.goto("/decide");

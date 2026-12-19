@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 // Replaces speechSynthesis so the test sees what is spoken and can fire the end event.
 const FAKE_SPEECH = `

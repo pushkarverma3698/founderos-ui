@@ -22,13 +22,15 @@ const decision = (id: string, title = `Q ${id}`): Event => ({
 });
 const red = (n: number): Event => ({ type: "ci.red", at: "2026-12-01T12:00:00Z", projectId: "p", pr: { number: n, title: "Fix login", url: `https://github.com/x/y/pull/${n}` } });
 
-function setup(opts: { file?: string; withSub?: boolean; appBaseUrl?: string } = {}) {
+const BOTH = ["decision", "ci"] as const;
+/** fallbackKinds defaults to BOTH here so the fallback mechanics stay tested; the T-75 block tests the real default. */
+function setup(opts: { file?: string; withSub?: boolean; appBaseUrl?: string; fallbackKinds?: readonly ("decision" | "ci")[] } = {}) {
   const sent: PushPayload[] = [];
   const sender: PushSender = async (_s, p) => (sent.push(p), "sent");
   const subs = createSubscriptionStore();
   if (opts.withSub !== false) subs.add(sub(1));
   const telegram = vi.fn<(text: string) => Promise<void>>(async () => {});
-  const router = createPushRouter({ sender, subs, telegram, file: opts.file, appBaseUrl: opts.appBaseUrl });
+  const router = createPushRouter({ sender, subs, telegram, file: opts.file, appBaseUrl: opts.appBaseUrl, fallbackKinds: opts.fallbackKinds ?? BOTH });
   return { router, sent, telegram, subs };
 }
 
@@ -68,12 +70,11 @@ describe("T-66 telegram fallback text", () => {
     expect(text).toContain("Open https://app.example.test/decide");
     expect(text).not.toMatch(COMMAND);
     const ci = await fallback([red(1), red(2)], "https://app.example.test");
-    expect(ci).toContain("https://github.com/x/y/pull/1");
-    expect(ci).toContain("https://github.com/x/y/pull/2");
+    expect(ci).toContain("https://app.example.test/decide");
     expect(ci).not.toMatch(COMMAND);
   });
   it("names the place in words, with no /command token, when no app URL is set", async () => {
-    for (const events of [[decision("d1")], [decision("d1"), decision("d2")]]) {
+    for (const events of [[decision("d1")], [decision("d1"), decision("d2")], [red(1), red(2)]]) {
       const text = await fallback(events);
       expect(text).toContain("Open the FounderOS app, Decide tab");
       expect(text).not.toMatch(COMMAND);
@@ -96,7 +97,7 @@ describe("push router", () => {
     expect(sent).toHaveLength(1); // held back
     await router.tick(T0 + 10 * MIN);
     expect(sent).toHaveLength(2);
-    expect(sent[1]!.body).toBe("CI red in 2 workflows");
+    expect(sent[1]!.body).toBe("CI red in 2 places");
     expect(sent[1]!.body).not.toContain("\n");
     await router.tick(T0 + 25 * MIN);
     expect(sent).toHaveLength(2);
@@ -318,17 +319,43 @@ describe("T-71 one CI red alert per red workflow", () => {
     await router.tick(T0);
     expect(sent).toHaveLength(0);
   });
-  it("two overdue CI rows make one Telegram message with both repos and both run URLs", async () => {
-    const { router, telegram, sent } = setup({ appBaseUrl: "https://app.example.test" });
-    router.ingest(wf(11, { project: "oplify-app", workflow: "Staging E2E" }));
-    router.ingest(wf(22, { project: "oplify-api" }));
+});
+
+describe("T-75 no Telegram fallback for decisions or red CI by default", () => {
+  it("an unopened decision and red CI send no Telegram, ever", async () => {
+    const { router, telegram, sent } = setup({ fallbackKinds: [] });
+    router.ingest(decision("d1"));
+    router.ingest(red(1));
     await router.tick(T0);
-    await router.tick(T0 + 30 * MIN);
-    expect(sent[0]!.body).toBe("CI red in 2 workflows");
+    await router.tick(T0 + 31 * MIN);
+    await router.tick(T0 + 24 * 60 * MIN);
+    await router.flush();
+    expect(sent).toHaveLength(1); // the web push itself still goes out
+    expect(telegram).not.toHaveBeenCalled();
+  });
+  it("with no subscriber either, still no Telegram", async () => {
+    const { router, telegram } = setup({ withSub: false, fallbackKinds: [] });
+    router.ingest(decision("d1"));
+    await router.tick(T0);
+    await router.tick(T0 + 31 * MIN);
+    expect(telegram).not.toHaveBeenCalled();
+  });
+  it("is the router default", async () => {
+    const telegram = vi.fn(async () => {});
+    const router = createPushRouter({ subs: createSubscriptionStore(), telegram });
+    router.ingest(decision("d1"));
+    router.ingest(red(2));
+    await router.tick(T0);
+    await router.tick(T0 + 31 * MIN);
+    expect(telegram).not.toHaveBeenCalled();
+  });
+  it("only the listed kinds fall back", async () => {
+    const { router, telegram } = setup({ fallbackKinds: ["ci"] });
+    router.ingest(decision("d1"));
+    router.ingest(red(3));
+    await router.tick(T0);
+    await router.tick(T0 + 31 * MIN);
     expect(telegram).toHaveBeenCalledTimes(1);
-    const text = telegram.mock.calls[0]![0];
-    console.log(`T-71 telegram text:\n${text}`);
-    expect(text).toContain("CI red in oplify-app: Staging E2E on beta https://github.com/o/r/actions/runs/11");
-    expect(text).toContain("CI red in oplify-api: Promotion gate on beta https://github.com/o/r/actions/runs/22");
+    expect(telegram.mock.calls[0]![0]).not.toContain("Decision");
   });
 });

@@ -42,6 +42,11 @@ export type RouterOptions = {
   fallbackMs?: number;
   /** Public https address of the app (APP_BASE_URL); lets the Telegram fallback carry a tappable link. */
   appBaseUrl?: string;
+  /**
+   * Kinds whose unopened push goes to Telegram after fallbackMs. Default none (T-75): decisions are Telegram cards
+   * from FounderOS already and red CI is agent work, so neither may message the founder from here.
+   */
+  fallbackKinds?: readonly Kind[];
 };
 
 /** Where the Telegram fallback sends him: a full link, or words that Telegram will not read as a bot command. */
@@ -84,29 +89,10 @@ export function digest(entries: [string, Row][]): PushPayload {
   if (decisions.length === 1) parts.push(`Decision waiting: ${decisions[0]![1].text}`);
   else if (decisions.length > 1) parts.push(`${plural(decisions.length, "decision", "decisions")} waiting`);
   if (ci.length === 1) parts.push(ci[0]![1].text);
-  else if (ci.length > 1) parts.push(`CI red in ${ci.length} workflows`);
+  else if (ci.length > 1) parts.push(`CI red in ${ci.length} places`);
   // A decision opens Decide; red CI alone opens the PR when there is exactly one.
   const url = decisions.length > 0 ? "/decide" : ci.length === 1 ? ci[0]![1].url : "/decide";
   return { title: "FounderOS", body: parts.join(", "), url, ids: entries.map(([id]) => id) };
-}
-
-/** The Telegram fallback: decisions keep the summary and link; each CI row is its own line with its text and run link. */
-export function fallbackText(entries: [string, Row][], appBaseUrl?: string): string {
-  const ci = entries.filter(([, r]) => r.kind === "ci");
-  const decisions = entries.filter(([, r]) => r.kind === "decision");
-  const note = "(push not opened in 30 min)";
-  if (ci.length === 0 || (ci.length === 1 && decisions.length === 0)) {
-    const p = digest(entries);
-    return `${p.body} ${note}. ${openText(p.url, appBaseUrl)}`;
-  }
-  const lines: string[] = [];
-  if (decisions.length > 0) {
-    const p = digest(decisions);
-    lines.push(`${p.body} ${note}. ${openText(p.url, appBaseUrl)}`);
-  }
-  lines.push(`${plural(ci.length, "CI alert", "CI alerts")} ${note}:`);
-  for (const [, r] of ci) lines.push(`${r.text} ${r.url}`);
-  return lines.join("\n");
 }
 
 export function createPushRouter(opts: RouterOptions): PushRouter {
@@ -114,6 +100,7 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
   const batchMs = opts.batchMs ?? BATCH_MS;
   const decisionBatchMs = opts.decisionBatchMs ?? DECISION_BATCH_MS;
   const fallbackMs = opts.fallbackMs ?? FALLBACK_MS;
+  const fallbackKinds = opts.fallbackKinds ?? [];
   const file = createJsonFile<Log>(opts.file, () => ({ rows: {} }), "push-log");
   let busy: Promise<void> = Promise.resolve();
 
@@ -145,11 +132,13 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
       save(log);
     }
     const overdue = Object.entries(file.get().rows).filter(
-      ([, r]) => r.clearedAt === undefined && r.pushedAt !== undefined && r.openedAt === undefined && r.telegramAt === undefined && at - r.pushedAt >= fallbackMs,
+      ([, r]) =>
+        fallbackKinds.includes(r.kind) && r.clearedAt === undefined && r.pushedAt !== undefined && r.openedAt === undefined && r.telegramAt === undefined && at - r.pushedAt >= fallbackMs,
     );
     if (overdue.length > 0) {
+      const p = digest(overdue);
       try {
-        await opts.telegram(fallbackText(overdue, opts.appBaseUrl));
+        await opts.telegram(`${p.body} (push not opened in 30 min). ${openText(p.url, opts.appBaseUrl)}`);
         for (const [id, sentRow] of overdue) {
           const row = file.get().rows[id];
           if (row === sentRow) row.telegramAt = at; // once per event; a row cleared or replaced meanwhile is left alone
