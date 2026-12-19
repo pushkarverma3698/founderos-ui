@@ -16,7 +16,7 @@ describe("ci.green while a send is in flight (T-72)", () => {
       ref.router?.ingest(green);
       return "sent" as const;
     };
-    const router = createPushRouter({ sender, subs, telegram });
+    const router = createPushRouter({ sender, subs, telegram, fallbackKinds: ["ci"] });
     ref.router = router;
     router.ingest(red(1));
     await expect(router.tick(1_000_000)).resolves.toBeUndefined();
