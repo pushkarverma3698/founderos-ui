@@ -15,7 +15,7 @@ export const FALLBACK_MS = 30 * 60_000;
 
 type Kind = "decision" | "ci";
 /** One row per event id, on disk. An id with a row is never queued again, so a restart resends nothing. */
-type Row = { key?: string; kind: Kind; text: string; url: string; queuedAt: number; pushedAt?: number; openedAt?: number; telegramAt?: number };
+type Row = { key?: string; kind: Kind; text: string; url: string; queuedAt: number; pushedAt?: number; openedAt?: number; telegramAt?: number; clearedAt?: number };
 type Log = { rows: Record<string, Row>; lastPushAt?: number };
 
 export type PushRouter = {
@@ -84,10 +84,29 @@ export function digest(entries: [string, Row][]): PushPayload {
   if (decisions.length === 1) parts.push(`Decision waiting: ${decisions[0]![1].text}`);
   else if (decisions.length > 1) parts.push(`${plural(decisions.length, "decision", "decisions")} waiting`);
   if (ci.length === 1) parts.push(ci[0]![1].text);
-  else if (ci.length > 1) parts.push(`CI red on ${ci.length} PRs`);
+  else if (ci.length > 1) parts.push(`CI red in ${ci.length} workflows`);
   // A decision opens Decide; red CI alone opens the PR when there is exactly one.
   const url = decisions.length > 0 ? "/decide" : ci.length === 1 ? ci[0]![1].url : "/decide";
   return { title: "FounderOS", body: parts.join(", "), url, ids: entries.map(([id]) => id) };
+}
+
+/** The Telegram fallback: decisions keep the summary and link; each CI row is its own line with its text and run link. */
+export function fallbackText(entries: [string, Row][], appBaseUrl?: string): string {
+  const ci = entries.filter(([, r]) => r.kind === "ci");
+  const decisions = entries.filter(([, r]) => r.kind === "decision");
+  const note = "(push not opened in 30 min)";
+  if (ci.length === 0 || (ci.length === 1 && decisions.length === 0)) {
+    const p = digest(entries);
+    return `${p.body} ${note}. ${openText(p.url, appBaseUrl)}`;
+  }
+  const lines: string[] = [];
+  if (decisions.length > 0) {
+    const p = digest(decisions);
+    lines.push(`${p.body} ${note}. ${openText(p.url, appBaseUrl)}`);
+  }
+  lines.push(`${plural(ci.length, "CI alert", "CI alerts")} ${note}:`);
+  for (const [, r] of ci) lines.push(`${r.text} ${r.url}`);
+  return lines.join("\n");
 }
 
 export function createPushRouter(opts: RouterOptions): PushRouter {
@@ -103,7 +122,7 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
   async function run(at: number): Promise<void> {
     const log = file.get();
     const rows = Object.entries(log.rows);
-    const pending = rows.filter(([, r]) => r.pushedAt === undefined);
+    const pending = rows.filter(([, r]) => r.pushedAt === undefined && r.clearedAt === undefined);
     const window = pending.some(([, r]) => r.kind === "decision") ? decisionBatchMs : batchMs;
     if (pending.length > 0 && (log.lastPushAt === undefined || at - log.lastPushAt >= window)) {
       const payload = digest(pending);
@@ -120,21 +139,20 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
         }
       }
       // Mark pushed even when nothing was delivered (push off, no subscriber), so the 30 minute Telegram clock starts.
-      // A row can vanish while a send is awaited (a ci.green deletes it); skip it rather than recreate it.
-      for (const [id] of pending) if (log.rows[id]) log.rows[id].pushedAt = at;
+      // A row can be cleared or replaced while a send is awaited (ci.green, then a new red); only mark the row we sent.
+      for (const [id, row] of pending) if (log.rows[id] === row && row.clearedAt === undefined) row.pushedAt = at;
       if (delivered) log.lastPushAt = at;
       save(log);
     }
     const overdue = Object.entries(file.get().rows).filter(
-      ([, r]) => r.pushedAt !== undefined && r.openedAt === undefined && r.telegramAt === undefined && at - r.pushedAt >= fallbackMs,
+      ([, r]) => r.clearedAt === undefined && r.pushedAt !== undefined && r.openedAt === undefined && r.telegramAt === undefined && at - r.pushedAt >= fallbackMs,
     );
     if (overdue.length > 0) {
-      const p = digest(overdue);
       try {
-        await opts.telegram(`${p.body} (push not opened in 30 min). ${openText(p.url, opts.appBaseUrl)}`);
-        for (const [id] of overdue) {
+        await opts.telegram(fallbackText(overdue, opts.appBaseUrl));
+        for (const [id, sentRow] of overdue) {
           const row = file.get().rows[id];
-          if (row) row.telegramAt = at; // once per event; a row cleared meanwhile stays cleared
+          if (row === sentRow) row.telegramAt = at; // once per event; a row cleared or replaced meanwhile is left alone
         }
         save(file.get());
       } catch (err) {
@@ -149,15 +167,17 @@ export function createPushRouter(opts: RouterOptions): PushRouter {
       const log = file.get();
       if (event.type === "ci.green") {
         const key = ciKey(event.projectId, event.workflow, event.branch);
-        if (log.rows[key]) {
-          delete log.rows[key];
+        const row = log.rows[key];
+        if (row && row.clearedAt === undefined) {
+          row.clearedAt = now(); // kept, not deleted, so the log shows the workflow went green
           save(log);
         }
         return false;
       }
       const d = describe(event);
       if (!d) return false;
-      if (log.rows[d.id]) return false;
+      const old = log.rows[d.id];
+      if (old && old.clearedAt === undefined) return false; // still red: a repeat; a cleared row is replaced below
       log.rows[d.id] = { ...d.row, queuedAt: now() };
       save(log);
       return true;
