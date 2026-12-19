@@ -97,7 +97,7 @@ describe("push router", () => {
     expect(sent).toHaveLength(1); // held back
     await router.tick(T0 + 10 * MIN);
     expect(sent).toHaveLength(2);
-    expect(sent[1]!.body).toBe("CI red on 2 PRs");
+    expect(sent[1]!.body).toBe("CI red in 2 places");
     expect(sent[1]!.body).not.toContain("\n");
     await router.tick(T0 + 25 * MIN);
     expect(sent).toHaveLength(2);
@@ -282,6 +282,42 @@ describe("T-71 one CI red alert per red workflow", () => {
     await router.tick(T0 + 30 * MIN);
     expect(telegram.mock.calls[0]![0]).toContain("oplify-api");
     expect(telegram.mock.calls[0]![0]).toContain("https://app.example.test/decide");
+  });
+
+  it("green keeps the row in the log with clearedAt, and a later red replaces it and alerts again", async () => {
+    const file = fileIn();
+    const { router, sent } = setup({ file });
+    expect(router.ingest(wf(1))).toBe(true);
+    await router.tick(T0);
+    router.ingest(green());
+    await router.flush();
+    const key = "ci:oplify-api:wf:Promotion gate:beta";
+    const cleared = JSON.parse(readFileSync(file, "utf8")).rows[key];
+    expect(cleared.clearedAt).toBeTypeOf("number");
+    expect(router.ingest(wf(2))).toBe(true);
+    await router.flush();
+    const row = JSON.parse(readFileSync(file, "utf8")).rows[key];
+    expect(rows(file)).toHaveLength(1);
+    expect(row.clearedAt).toBeUndefined();
+    expect(row.pushedAt).toBeUndefined();
+    expect(row.url).toContain("/runs/2");
+    await router.tick(T0 + 11 * MIN);
+    expect(sent).toHaveLength(2);
+  });
+  it("a row cleared before the fallback sends no Telegram", async () => {
+    const { router, telegram } = setup();
+    router.ingest(wf(1));
+    await router.tick(T0);
+    router.ingest(green());
+    await router.tick(T0 + 30 * MIN);
+    expect(telegram).not.toHaveBeenCalled();
+  });
+  it("a row cleared before its push is not pushed", async () => {
+    const { router, sent } = setup();
+    router.ingest(wf(1));
+    router.ingest(green());
+    await router.tick(T0);
+    expect(sent).toHaveLength(0);
   });
 });
 
