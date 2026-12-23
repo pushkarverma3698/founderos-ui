@@ -70,6 +70,12 @@ describe("T-53 to-dos (live)", () => {
     expect((await list(app)).find((x) => x.taskId === "T-1")?.status).toBe("snoozed");
   });
 
+  it("a to-do takes no typed answer", async () => {
+    const { app, writes } = setup();
+    expect((await post(app, "/api/decisions/orbit:T-1/answer", { text: "sk-whatever" })).status).toBe(409);
+    expect(writes).toEqual([]);
+  });
+
   it("done and cant are refused for a plain question", async () => {
     const { app, writes } = setup();
     expect((await post(app, "/api/decisions/orbit:T-2/done")).status).toBe(409);

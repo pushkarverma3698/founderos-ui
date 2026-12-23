@@ -38,6 +38,12 @@ describe("T-53 to-do classification", () => {
     expect(linkOf("Go to https://example.invalid/keys/new. Then https://other.invalid")).toBe("https://example.invalid/keys/new");
     expect(linkOf("No link here")).toBeUndefined();
   });
+  it("a named service with no link in the text gets its public page", () => {
+    expect(linkOf("Billing failed. Fix the billing in GitHub.")).toBe("https://github.com/settings/billing");
+    expect(linkOf("Make a new token in the Apify console.")).toBe("https://console.apify.com/settings/integrations");
+    expect(linkOf("Put an access key for the AWS account on the server.")).toBe("https://console.aws.amazon.com/");
+    expect(linkOf("Go to https://example.invalid/x, not AWS.")).toBe("https://example.invalid/x");
+  });
   it("names where a key goes", () => {
     expect(whereOf("Put it in ~/.config/jobs/apify.env as APIFY_TOKEN.")).toBe("~/.config/jobs/apify.env");
     expect(whereOf("Run `tracker unblock T-9` after.")).toBe("tracker unblock T-9");

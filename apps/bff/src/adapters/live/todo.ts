@@ -35,10 +35,22 @@ export function stepsOf(text: string): string[] {
   return [...parts.slice(0, 4), parts.slice(4).join(" ")];
 }
 
-/** The first http(s) link, trailing punctuation removed. */
+/** Public pages for services the to-dos name, used when the text carries no link. First match wins. */
+const SERVICE_LINKS: ReadonlyArray<[RegExp, string]> = [
+  [/\bgithub\b.*\b(?:billing|payment|spending limit)\b|\b(?:billing|payment|spending limit)\b.*\bgithub\b/i, "https://github.com/settings/billing"],
+  [/\bapify\b/i, "https://console.apify.com/settings/integrations"],
+  [/\bbotfather\b/i, "https://t.me/BotFather"],
+  [/\brazorpay\b/i, "https://dashboard.razorpay.com/app/keys"],
+  [/\blinkedin\b.*\bexport\b|\bexport\b.*\blinkedin\b/i, "https://www.linkedin.com/mypreferences/d/download-my-data"],
+  [/\baws\b/i, "https://console.aws.amazon.com/"],
+  [/\bvercel\b/i, "https://vercel.com/dashboard"],
+  [/\bmeta\b|\bfacebook\b|\bwhatsapp\b/i, "https://developers.facebook.com/apps/"],
+];
+
+/** The first http(s) link, trailing punctuation removed; else the page of a service the text names. */
 export function linkOf(text: string): string | undefined {
   const raw = URL_RE.exec(text)?.[0]?.replace(/[.,;:!]+$/, "");
-  if (!raw) return undefined;
+  if (!raw) return SERVICE_LINKS.find(([re]) => re.test(text))?.[1];
   try {
     new URL(raw);
     return raw;

@@ -65,6 +65,7 @@ export function Decide({ state, needs = [], batch }: { state: State; needs?: rea
         if (e.key === "1") void choose(id, "done");
         else if (e.key === "2" || e.key === "l") void choose(id, "later");
         else if (e.key === "3") void choose(id, "cant");
+        else if (e.key === "4" && card.default) void choose(id, "default");
         else if (e.key === "u" && undo) void undoLast();
         return;
       }
@@ -113,7 +114,7 @@ export function Decide({ state, needs = [], batch }: { state: State; needs?: rea
         ) : card ? (
           <>
             <h1 className="home__headline" data-testid="question" key={card.id}>{card.kind === "todo" ? card.title : card.question}</h1>
-            {card.kind === "todo" && <TodoBody card={card} />}
+            {card.kind === "todo" && <TodoBody card={card} now={now} />}
             {card.kind !== "todo" && detailLines(card, now).map((l, i) => (
               <p className="home__detail" data-testid={i === 0 ? "card-meta" : i === 1 ? "card-default" : "card-why"} key={i}><DetailLine line={l} href={linkHref(card)} /></p>
             ))}
@@ -137,6 +138,7 @@ export function Decide({ state, needs = [], batch }: { state: State; needs?: rea
             <button type="button" data-testid="todo-done" onClick={() => void choose(card.id, "done")}>I did it</button>
             <button type="button" data-testid="todo-later" onClick={() => void choose(card.id, "later")}>Later</button>
             <button type="button" data-testid="todo-cant" onClick={() => void choose(card.id, "cant")}>Can't</button>
+            {card.default && <button type="button" data-testid="take-default" onClick={() => void choose(card.id, "default")}>Take default</button>}
           </>
         )}
         {card && card.kind !== "todo" && !typing && (
