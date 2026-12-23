@@ -5,6 +5,7 @@ const ACTION_VERBS = new Set([
   "make", "add", "put", "run", "delete", "give", "turn", "point", "pay", "sign", "create", "open", "set", "install", "log", "login", "connect", "disconnect",
   "enable", "disable", "switch", "send", "share", "buy", "register", "generate", "rotate", "paste", "save", "write", "get", "grant", "invite", "click",
   "go", "restore", "start", "stop", "remove", "update", "upload", "download", "plug", "test", "confirm", "approve", "reply", "call", "meet", "book", "check",
+  "fix", "renew", "allow", "accept", "verify", "top", "raise", "move", "keep", "replace", "reset", "change",
 ]);
 
 const EXPLICIT = /\bkind=todo\b/i;
@@ -16,13 +17,15 @@ const SECRETISH = /\b(?:sk|pk|rk|ghp|gho|github_pat|xox[abprs]|apify_api|AKIA)[-
 export const redact = (text: string): string =>
   text.split(/(https?:\/\/[^\s)>\]"'`]+)/i).map((part, i) => (i % 2 === 1 ? part : part.replace(SECRETISH, "[hidden]"))).join("");
 
-/** True for an explicit `kind=todo` marker, or a blocker that is an instruction and not a question. */
+/** True for an explicit `kind=todo` marker, or a blocker that asks nothing and has a sentence that is an instruction ("Apify rejects the token. Make a new one ..."). */
 export function isTodo(blocker: string, notes: string): boolean {
   if (EXPLICIT.test(blocker) || EXPLICIT.test(notes)) return true;
-  const text = blocker.replace(EXPLICIT, "").trim();
-  if (!text || text.endsWith("?")) return false;
-  const first = /^(?:please\s+)?([a-z]+)/i.exec(text)?.[1]?.toLowerCase();
-  return first !== undefined && ACTION_VERBS.has(first);
+  const text = blocker.replace(EXPLICIT, "").replace(new RegExp(URL_RE.source, "gi"), " ").trim();
+  if (!text || text.includes("?")) return false;
+  return text.split(/(?<=[.!;:])\s+/).some((s) => {
+    const first = /^(?:please\s+)?([a-z]+)/i.exec(s.trim())?.[1]?.toLowerCase();
+    return first !== undefined && ACTION_VERBS.has(first);
+  });
 }
 
 /** Sentences of the action text, at most 5; the rest folds into the last step. */

@@ -9,6 +9,13 @@ describe("T-53 to-do classification", () => {
     expect(isTodo("Delete the main branch?", "")).toBe(false);
     expect(isTodo("Which plan should it use?", "")).toBe(false);
   });
+  it("context first, then the instruction, is still a to-do; a question anywhere is not", () => {
+    expect(isTodo("The token is rejected. Make a new token in the console, put it on the server, and restart.", "")).toBe(true);
+    expect(isTodo("Billing failed or the limit is reached. Fix the billing in GitHub.", "")).toBe(true);
+    expect(isTodo("The dev server has no data. Add it there, or give the build access?", "")).toBe(false);
+    expect(isTodo("The build is red. Nothing else waits.", "")).toBe(false);
+    expect(isTodo("Open https://example.invalid/a?b=1 and add the record.", "")).toBe(true);
+  });
   it("an explicit kind=todo marker wins, in the blocker or the notes", () => {
     expect(isTodo("kind=todo Which of these?", "")).toBe(true);
     expect(isTodo("Which of these?", "Why: x\nkind=todo")).toBe(true);
