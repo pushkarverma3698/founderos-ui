@@ -69,9 +69,14 @@ export function whereOf(text: string): string | undefined {
 
 export type TodoFields = Pick<Decision, "kind" | "steps" | "url" | "where">;
 
-export function todoFields(question: string): TodoFields {
+/** `tracker block` keeps the ask in plain words and sends paths and links to the notes, so a to-do also reads explicit `Where:` and `Link:` lines there. Only those lines: the rest of the notes names code files, not where a key goes. */
+const noteLine = (notes: string, key: string): string | undefined =>
+  new RegExp(`^\\s*${key}:\\s*(.+?)\\s*$`, "im").exec(notes)?.[1]?.replace(/^`|`$/g, "");
+
+export function todoFields(question: string, notes = ""): TodoFields {
   const safe = redact(question.replace(EXPLICIT, "").trim());
-  const url = linkOf(safe);
-  const where = whereOf(safe);
+  const noted = redact(notes);
+  const url = linkOf(noteLine(noted, "Link") ?? "") ?? linkOf(safe);
+  const where = noteLine(noted, "Where") ?? whereOf(safe);
   return { kind: "todo", steps: stepsOf(safe), ...(url ? { url } : {}), ...(where ? { where } : {}) };
 }

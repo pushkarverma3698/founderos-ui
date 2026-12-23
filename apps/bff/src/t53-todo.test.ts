@@ -70,6 +70,32 @@ describe("T-53 to-dos (live)", () => {
     expect((await list(app)).find((x) => x.taskId === "T-1")?.status).toBe("snoozed");
   });
 
+  it("a bounced to-do comes back waiting with what the routine found", async () => {
+    let t = NOW;
+    let blocked = true;
+    let blocker = "needs founder: Make a token at https://example.invalid/t. Put it in ~/.config/orbit/x.env.";
+    const fake = createFakeExec();
+    const exec: typeof fake.exec = async (f, a) => {
+      if (f === "tracker" && a[0] === "needs") return JSON.stringify(blocked ? [`orbit T-1 | 2d | Make a token | ${blocker} | no default`] : []);
+      if (f === "tracker" && a[0] === "list" && a[2] === "orbit") return JSON.stringify(blocked ? [row("T-1", { blocker })] : []);
+      if (f === "tracker" && a[0] === "unblock") { blocked = false; return ""; }
+      return fake.exec(f, a);
+    };
+    const adapter = createLiveAdapter({ exec, now: () => t, logOnce: () => undefined, ciPollMs: 3_600_000, releasePollMs: 3_600_000 });
+    const app = createApp(adapter, createDecisionService(adapter, { holdMs: 5, now: () => t }));
+    expect((await post(app, "/api/decisions/orbit:T-1/done")).status).toBe(200);
+    await settle();
+    t += 10 * 60_000;
+    expect((await list(app)).find((x) => x.taskId === "T-1")?.status).toBe("done");
+    // The routine checks it, finds it still broken and blocks the row again with what it found.
+    blocked = true;
+    blocker = "needs founder: The new token is rejected too. Make another token and put it on the server.";
+    t += 10 * 60_000;
+    const back = (await list(app)).find((x) => x.taskId === "T-1");
+    expect(back).toMatchObject({ status: "waiting", kind: "todo" });
+    expect(back?.question).toContain("rejected too");
+  });
+
   it("a to-do takes no typed answer", async () => {
     const { app, writes } = setup();
     expect((await post(app, "/api/decisions/orbit:T-1/answer", { text: "sk-whatever" })).status).toBe(409);

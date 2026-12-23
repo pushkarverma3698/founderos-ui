@@ -46,7 +46,7 @@ export function toDecision(project: string, row: TrackerRow, now: number): Decis
     question = note.question;
     if (!dflt) dflt = note.default;
   }
-  const todo = isTodo(question, row.notes ?? "") ? todoFields(question) : undefined;
+  const todo = isTodo(question, row.notes ?? "") ? todoFields(question, row.notes ?? "") : undefined;
   if (todo) question = redact(question.replace(/\bkind=todo\b/i, "").trim());
   return {
     ...todo,

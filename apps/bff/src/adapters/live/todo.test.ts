@@ -17,6 +17,13 @@ describe("T-53 to-do classification", () => {
     expect(isTodo("Open https://example.invalid/a?b=1 and add the record.", "")).toBe(true);
     expect(isTodo("Approve the rename to quill-api.", "")).toBe(false);
   });
+  it("reads Where: and Link: lines from the notes, and nothing else there", () => {
+    const notes = "Files: src/tools/apify.ts\nWhere: `~/.config/jobs/apify.env`\nLink: https://example.invalid/tokens";
+    expect(todoFields("Make a new token in the console. Put it on the server.", notes)).toMatchObject({ url: "https://example.invalid/tokens", where: "~/.config/jobs/apify.env" });
+    const f = todoFields("Make a new token. Put it on the server.", "Files: src/tools/apify.ts, /etc/x.conf");
+    expect(f.where).toBeUndefined();
+    expect(f.url).toBeUndefined();
+  });
   it("a to-do's title is redacted too", () => {
     const tok = "ghp_abcdefghijklmnopqrstuvwxyz0123";
     const row = { task: "T-3", title: `Rotate ${tok}`, status: "Blocked", asked: "2026-12-05T08:00Z", reversible: "yes", default: "", notes: "", blocker: "needs founder: Make a new token. Put it in ~/.config/x/y.env." };
