@@ -1,6 +1,6 @@
 import { Hono } from "hono";
-import { AnswerBodySchema, DecisionListSchema } from "@founderos/contract";
-import { answer, later, takeDefault, undo } from "../commands/decisions.js";
+import { AnswerBodySchema, CantBodySchema, DecisionListSchema } from "@founderos/contract";
+import { answer, cant, done, later, takeDefault, undo } from "../commands/decisions.js";
 import { record } from "../journal.js";
 import { userOf } from "./brief.js";
 import type { Out } from "../commands/types.js";
@@ -24,6 +24,12 @@ export function decisionRoutes(deps: Deps): Hono {
   r.get("/api/decisions", async (c) => c.json(DecisionListSchema.parse({ decisions: await deps.decisions.list() })));
   r.post("/api/decisions/:id/default", async (c) => reply(c, journalled(c, "take-default", await takeDefault(deps, { decisionId: c.req.param("id"), key: keyOf(c) }))));
   r.post("/api/decisions/:id/later", async (c) => reply(c, journalled(c, "later", await later(deps, { decisionId: c.req.param("id"), key: keyOf(c) }))));
+  r.post("/api/decisions/:id/done", async (c) => reply(c, await done(deps, { decisionId: c.req.param("id"), key: keyOf(c) })));
+  r.post("/api/decisions/:id/cant", async (c) => {
+    const body = CantBodySchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!body.success) return c.json({ error: "body must be {text?}" }, 400);
+    return reply(c, await cant(deps, { decisionId: c.req.param("id"), text: body.data.text, key: keyOf(c) }));
+  });
   r.post("/api/decisions/:id/undo", async (c) => {
     const out = await undo(deps, { decisionId: c.req.param("id") });
     if (out.ok) deps.journal.undo(userOf(c.req.header("Tailscale-User-Login")), c.req.param("id"));

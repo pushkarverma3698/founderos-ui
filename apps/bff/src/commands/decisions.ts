@@ -11,3 +11,7 @@ export const later: Handler<{ decisionId: string; key?: string }> = async ({ dec
 export const answer: Handler<{ decisionId: string; text: string; key?: string }> = async ({ decisions }, { decisionId, text, key }) =>
   toOut(await decisions.act(decisionId, { kind: "answer", text }, key));
 export const undo: Handler<{ decisionId: string }> = async ({ decisions }, { decisionId }) => toOut(decisions.undo(decisionId));
+export const done: Handler<{ decisionId: string; key?: string }> = async ({ decisions }, { decisionId, key }) =>
+  toOut(await decisions.act(decisionId, { kind: "done" }, key));
+export const cant: Handler<{ decisionId: string; text?: string; key?: string }> = async ({ decisions }, { decisionId, text, key }) =>
+  toOut(await decisions.act(decisionId, { kind: "cant", ...(text ? { text } : {}) }, key));

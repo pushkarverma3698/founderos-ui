@@ -9,6 +9,7 @@ import { detailLines, linkHref, swipeChoice } from "./describe.js";
 import { NeedsRows } from "./NeedsRows.js";
 import { AutoBatch } from "./AutoBatch.js";
 import { DetailLine } from "./DetailLine.js";
+import { TodoBody } from "./TodoBody.js";
 import { decideVoice } from "./voiceIntent.js";
 import type { Choice, UndoState, useDecisions } from "./useDecisions.js";
 import "./decide.css";
@@ -25,7 +26,7 @@ function UndoBar({ undo, onUndo, onExpire }: { undo: UndoState; onUndo: () => vo
     }, 250);
     return () => clearInterval(t);
   }, [undo, onExpire]);
-  const word = undo.choice === "default" ? "Took the default" : undo.choice === "later" ? "Snoozed for 4 h" : "Answer sent";
+  const word = { default: "Took the default", later: "Snoozed for 4 h", answer: "Answer sent", done: "Marked done", cant: "Noted: can't do it" }[undo.choice];
   return (
     <div className="decide__undo" data-testid="undo-bar" role="status">
       <span>{word}</span>
@@ -60,6 +61,13 @@ export function Decide({ state, needs = [], batch }: { state: State; needs?: rea
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (keysBlocked(e)) return;
+      if (card?.kind === "todo") {
+        if (e.key === "1") void choose(id, "done");
+        else if (e.key === "2" || e.key === "l") void choose(id, "later");
+        else if (e.key === "3") void choose(id, "cant");
+        else if (e.key === "u" && undo) void undoLast();
+        return;
+      }
       if (e.key === "1" && card?.default) void choose(id, "default");
       else if (e.key === "2") setTyping(true);
       else if (e.key === "3" || e.key === "l") void choose(id, "later");
@@ -72,7 +80,7 @@ export function Decide({ state, needs = [], batch }: { state: State; needs?: rea
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [id, card?.default, choose, undo, undoLast]);
+  }, [id, card, choose, undo, undoLast]);
 
   const onDown = (e: PointerEvent) => {
     start.current = { x: e.clientX, y: e.clientY };
@@ -104,8 +112,9 @@ export function Decide({ state, needs = [], batch }: { state: State; needs?: rea
           <h1 className="home__headline">Checking in.</h1>
         ) : card ? (
           <>
-            <h1 className="home__headline" data-testid="question" key={card.id}>{card.question}</h1>
-            {detailLines(card, now).map((l, i) => (
+            <h1 className="home__headline" data-testid="question" key={card.id}>{card.kind === "todo" ? card.title : card.question}</h1>
+            {card.kind === "todo" && <TodoBody card={card} />}
+            {card.kind !== "todo" && detailLines(card, now).map((l, i) => (
               <p className="home__detail" data-testid={i === 0 ? "card-meta" : i === 1 ? "card-default" : "card-why"} key={i}><DetailLine line={l} href={linkHref(card)} /></p>
             ))}
           </>
@@ -123,7 +132,14 @@ export function Decide({ state, needs = [], batch }: { state: State; needs?: rea
         </p>
       )}
       <div className="home__slot decide__slot" data-testid="answer-slot">
-        {card && !typing && (
+        {card && card.kind === "todo" && (
+          <>
+            <button type="button" data-testid="todo-done" onClick={() => void choose(card.id, "done")}>I did it</button>
+            <button type="button" data-testid="todo-later" onClick={() => void choose(card.id, "later")}>Later</button>
+            <button type="button" data-testid="todo-cant" onClick={() => void choose(card.id, "cant")}>Can't</button>
+          </>
+        )}
+        {card && card.kind !== "todo" && !typing && (
           <>
             <button type="button" data-testid="take-default" disabled={!card.default} onClick={() => void choose(card.id, "default")}>
               <kbd>1</kbd> Take default
@@ -132,7 +148,7 @@ export function Decide({ state, needs = [], batch }: { state: State; needs?: rea
             <button type="button" data-testid="later" onClick={() => void choose(card.id, "later")}><kbd>3</kbd> Later</button>
           </>
         )}
-        {card && typing && (
+        {card && card.kind !== "todo" && typing && (
           <form
             onSubmit={(e) => {
               e.preventDefault();

@@ -1,0 +1,62 @@
+import type { Decision } from "@founderos/contract";
+
+/** Verbs that open an instruction ("Add the key to ...") rather than a question. */
+const ACTION_VERBS = new Set([
+  "make", "add", "put", "run", "delete", "give", "turn", "point", "pay", "sign", "create", "open", "set", "install", "log", "login", "connect", "disconnect",
+  "enable", "disable", "switch", "send", "share", "buy", "register", "generate", "rotate", "paste", "save", "write", "get", "grant", "invite", "click",
+  "go", "restore", "start", "stop", "remove", "update", "upload", "download", "plug", "test", "confirm", "approve", "reply", "call", "meet", "book", "check",
+]);
+
+const EXPLICIT = /\bkind=todo\b/i;
+const URL_RE = /https?:\/\/[^\s)>\]"'`]+/i;
+/** Token-shaped strings: never carried into a to-do, so a key pasted into a card is not shown. */
+const SECRETISH = /\b(?:sk|pk|rk|ghp|gho|github_pat|xox[abprs]|apify_api|AKIA)[-_][A-Za-z0-9_-]{10,}\b|\b[A-Za-z0-9_-]{32,}\b/g;
+
+/** Links are kept whole; everything else loses token-shaped strings. */
+export const redact = (text: string): string =>
+  text.split(/(https?:\/\/[^\s)>\]"'`]+)/i).map((part, i) => (i % 2 === 1 ? part : part.replace(SECRETISH, "[hidden]"))).join("");
+
+/** True for an explicit `kind=todo` marker, or a blocker that is an instruction and not a question. */
+export function isTodo(blocker: string, notes: string): boolean {
+  if (EXPLICIT.test(blocker) || EXPLICIT.test(notes)) return true;
+  const text = blocker.replace(EXPLICIT, "").trim();
+  if (!text || text.endsWith("?")) return false;
+  const first = /^(?:please\s+)?([a-z]+)/i.exec(text)?.[1]?.toLowerCase();
+  return first !== undefined && ACTION_VERBS.has(first);
+}
+
+/** Sentences of the action text, at most 5; the rest folds into the last step. */
+export function stepsOf(text: string): string[] {
+  const parts = text.replace(EXPLICIT, "").split(/(?<=[.!;])\s+(?=[A-Z0-9`])/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length <= 5) return parts;
+  return [...parts.slice(0, 4), parts.slice(4).join(" ")];
+}
+
+/** The first http(s) link, trailing punctuation removed. */
+export function linkOf(text: string): string | undefined {
+  const raw = URL_RE.exec(text)?.[0]?.replace(/[.,;:!]+$/, "");
+  if (!raw) return undefined;
+  try {
+    new URL(raw);
+    return raw;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Where something goes: a backticked path or command, else the first path-like token (`~/x`, `/etc/x`, `name.env`). */
+export function whereOf(text: string): string | undefined {
+  const tick = /`([^`]{2,120})`/.exec(text)?.[1];
+  if (tick) return tick;
+  const bare = text.replace(URL_RE, " ");
+  return /(?:^|\s)((?:~\/|\/|\.\/)[\w./~-]*[\w/]|[\w.-]+\.env)\b/.exec(bare)?.[1];
+}
+
+export type TodoFields = Pick<Decision, "kind" | "steps" | "url" | "where">;
+
+export function todoFields(question: string): TodoFields {
+  const safe = redact(question.replace(EXPLICIT, "").trim());
+  const url = linkOf(safe);
+  const where = whereOf(safe);
+  return { kind: "todo", steps: stepsOf(safe), ...(url ? { url } : {}), ...(where ? { where } : {}) };
+}

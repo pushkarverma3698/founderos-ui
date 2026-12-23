@@ -68,6 +68,7 @@ export function createDecisionService(adapter: Adapter, opts: { holdMs?: number;
     const d = (await list()).find((x) => x.id === id);
     if (!d) return { ok: false, status: 404, error: "no such decision" };
     if (d.status !== "waiting") return { ok: false, status: 409, error: `decision is ${d.status}` };
+    if ((action.kind === "done" || action.kind === "cant") && d.kind !== "todo") return { ok: false, status: 409, error: "only a to-do can be done or declined" };
     if (action.kind === "default" && !hasDefault(d)) return { ok: false, status: 409, error: "decision has no default to take" };
     // Re-check after the await: a double tap runs two act() calls through list() before either holds.
     if (held.has(id)) return { ok: false, status: 409, error: "decision is pending" };
