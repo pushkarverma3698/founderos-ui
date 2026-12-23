@@ -53,7 +53,7 @@ export function toDecision(project: string, row: TrackerRow, now: number): Decis
     id: decisionId(project, row.task ?? ""),
     projectId: project,
     taskId: row.task ?? "",
-    title: row.title ?? "",
+    title: todo ? redact(row.title ?? "") : (row.title ?? ""),
     question,
     default: dflt,
     reason: reasonOf(`${row.title ?? ""} ${question}`),

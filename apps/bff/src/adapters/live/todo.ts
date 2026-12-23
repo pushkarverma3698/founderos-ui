@@ -1,11 +1,11 @@
 import type { Decision } from "@founderos/contract";
 
-/** Verbs that open an instruction ("Add the key to ...") rather than a question. */
+/** Verbs that open an instruction ("Add the key to ...") rather than a question. Approve / confirm / accept are left out: they ask for a yes, which "Take default" answers. */
 const ACTION_VERBS = new Set([
   "make", "add", "put", "run", "delete", "give", "turn", "point", "pay", "sign", "create", "open", "set", "install", "log", "login", "connect", "disconnect",
   "enable", "disable", "switch", "send", "share", "buy", "register", "generate", "rotate", "paste", "save", "write", "get", "grant", "invite", "click",
-  "go", "restore", "start", "stop", "remove", "update", "upload", "download", "plug", "test", "confirm", "approve", "reply", "call", "meet", "book", "check",
-  "fix", "renew", "allow", "accept", "verify", "top", "raise", "move", "keep", "replace", "reset", "change",
+  "go", "restore", "start", "stop", "remove", "update", "upload", "download", "plug", "test", "reply", "call", "meet", "book", "check",
+  "fix", "renew", "allow", "verify", "top", "raise", "move", "keep", "replace", "reset", "change",
 ]);
 
 const EXPLICIT = /\bkind=todo\b/i;

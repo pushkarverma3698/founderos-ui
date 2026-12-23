@@ -15,6 +15,14 @@ describe("T-53 to-do classification", () => {
     expect(isTodo("The dev server has no data. Add it there, or give the build access?", "")).toBe(false);
     expect(isTodo("The build is red. Nothing else waits.", "")).toBe(false);
     expect(isTodo("Open https://example.invalid/a?b=1 and add the record.", "")).toBe(true);
+    expect(isTodo("Approve the rename to quill-api.", "")).toBe(false);
+  });
+  it("a to-do's title is redacted too", () => {
+    const tok = "ghp_abcdefghijklmnopqrstuvwxyz0123";
+    const row = { task: "T-3", title: `Rotate ${tok}`, status: "Blocked", asked: "2026-12-05T08:00Z", reversible: "yes", default: "", notes: "", blocker: "needs founder: Make a new token. Put it in ~/.config/x/y.env." };
+    const d = toDecision("jobs", row, Date.parse("2026-12-07T00:00:00Z"));
+    expect(d?.kind).toBe("todo");
+    expect(d?.title).not.toContain(tok);
   });
   it("an explicit kind=todo marker wins, in the blocker or the notes", () => {
     expect(isTodo("kind=todo Which of these?", "")).toBe(true);
