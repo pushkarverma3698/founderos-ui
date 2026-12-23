@@ -6,14 +6,14 @@ import { buildDecisions } from "./mock-decisions.js";
 import { buildProjects, buildRuns } from "./mock-data.js";
 import { InvalidInputError, type Adapter } from "./types.js";
 
-export type MockOptions = { now?: () => number; eventEveryMs?: number };
+export type MockOptions = { now?: () => number; eventEveryMs?: number; todos?: boolean };
 
 /** In-memory adapter with invented data. State resets on restart. */
 export function createMockAdapter(opts: MockOptions = {}): Adapter {
   const now = opts.now ?? Date.now;
   const eventEveryMs = opts.eventEveryMs ?? 4000;
   const projects: Project[] = buildProjects(now());
-  const decisions: Decision[] = buildDecisions(now());
+  const decisions: Decision[] = buildDecisions(now(), opts.todos ?? false);
   const runs: Run[] = buildRuns(now());
   const listeners = new Set<(e: Event) => void>();
   const ideas: IdeaCreated[] = []; // filed cards, in memory

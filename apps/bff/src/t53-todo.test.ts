@@ -104,7 +104,7 @@ describe("T-53 to-dos (live)", () => {
 
 describe("T-53 to-dos (mock)", () => {
   it("has to-dos, and I did it, Can't and Later all work", async () => {
-    const adapter = createMockAdapter({ now: () => NOW });
+    const adapter = createMockAdapter({ now: () => NOW, todos: true });
     const app = createApp(adapter, createDecisionService(adapter, { holdMs: 5 }));
     const todos = (await list(app)).filter((d) => d.kind === "todo");
     expect(todos.length).toBe(2);
@@ -118,7 +118,7 @@ describe("T-53 to-dos (mock)", () => {
   });
 
   it("Later snoozes a mock to-do", async () => {
-    const adapter = createMockAdapter({ now: () => NOW });
+    const adapter = createMockAdapter({ now: () => NOW, todos: true });
     const app = createApp(adapter, createDecisionService(adapter, { holdMs: 5 }));
     const t = (await list(app)).find((d) => d.kind === "todo")!;
     expect((await post(app, `/api/decisions/${t.id}/later`)).status).toBe(200);

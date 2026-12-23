@@ -23,7 +23,7 @@ export type SessionStore = {
 
 /** Per-visitor state in memory. A session lives one hour from creation, then the next visit starts clean. */
 export function createSessionStore(opts: { make?: () => Hono; ttlMs?: number; max?: number; now?: () => number } = {}): SessionStore {
-  const make = opts.make ?? (() => createApp(createMockAdapter()));
+  const make = opts.make ?? (() => createApp(createMockAdapter({ todos: true })));
   const ttl = opts.ttlMs ?? HOUR_MS;
   const max = opts.max ?? 200;
   const now = opts.now ?? Date.now;
