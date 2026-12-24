@@ -63,6 +63,10 @@ describe("T-53 to-do classification", () => {
     const f = todoFields(`Put the key ${secret} in ~/.config/x/y.env. Done.`);
     expect(JSON.stringify(f)).not.toContain(secret);
     expect(redact("See https://example.invalid/docs/getting-started")).toContain("https://example.invalid/docs/getting-started");
+    const longSlug = "https://example.invalid/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens";
+    expect(redact(`See ${longSlug}`)).toBe(`See ${longSlug}`);
+    expect(redact("Go to https://u:p@ss@example.invalid/a")).toBe("Go to https://example.invalid/a");
+    expect(redact("Set postgres://admin:s3cretpw@db.invalid/app in the env.")).toBe("Set postgres://db.invalid/app in the env.");
   });
   it("T-80 strips query values from the link and the steps", () => {
     const secret = "hunter2hunter2";
@@ -93,6 +97,8 @@ describe("T-53 to-do classification", () => {
     expect(isTodo("Keep the old runner or move to the new one", "")).toBe(false);
     expect(isTodo("Make a token or ask for one", "")).toBe(false);
     expect(isTodo("Open the page or the app. Paste the key.", "")).toBe(true);
+    expect(isTodo("Paste the error log or test output into the issue.", "")).toBe(true);
+    expect(isTodo("Add the key or log file to the env.", "")).toBe(true);
     expect(isTodo("Keep the old runner or move to the new one. Add the key to the env file.", "")).toBe(true);
   });
   it("hides a real-shaped AWS access key id (no separator) in steps, title and where", () => {

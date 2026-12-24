@@ -13,14 +13,20 @@ const URL_RE = /https?:\/\/[^\s)>\]"'`]+/i;
 /** Token-shaped strings: never carried into a to-do, so a key pasted into a card is not shown. */
 const SECRETISH = /\b(?:sk|pk|rk|ghp|gho|github_pat|xox[abprs]|apify_api|AKIA)[-_][A-Za-z0-9_-]{10,}\b|(?:AKIA|ASIA)[0-9A-Z]{16}|\b[A-Za-z0-9_-]{32,}\b/g;
 
-const hide = (t: string, mark = "[hidden]"): string => t.replace(SECRETISH, mark);
+/** scheme://user:password@ in any URL (postgres://, redis://, ...): everything up to the last @ before the host goes. */
+const USERINFO = /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/]*@/gi;
+const hide = (t: string, mark = "[hidden]"): string => t.replace(USERINFO, "$1").replace(SECRETISH, mark);
+
+/** A readable slug (lowercase words joined by hyphens, e.g. managing-your-personal-access-tokens) is a page name, not a token, unless it starts like a key (sk-...). */
+const SLUG = /^(?!(?:sk|pk|rk|ghp|gho|xox[abprs])-)[a-z]+(?:-[a-z]+)+$/;
+const hideSegment = (seg: string): string => (SLUG.test(seg) ? seg : hide(seg, "hidden"));
 
 /** A link keeps its scheme, host and path only: the query, fragment and any user:password@ carry secrets, and a token-shaped path segment is hidden. Trailing punctuation stays outside the link. */
 const cleanUrl = (url: string): string => {
   const [, link = url, tail = ""] = /^(.*?)([.,;:!]*)$/s.exec(url) ?? [];
-  const noQuery = link.replace(/[?#].*$/s, "").replace(/^(https?:\/\/)[^/@]*@/i, "$1");
-  // No brackets in the mark: URL_RE stops at "]", so the link would be cut short.
-  return hide(noQuery, "hidden") + tail;
+  const noQuery = link.replace(/[?#].*$/s, "").replace(/^(https?:\/\/)[^/]*@/i, "$1");
+  // Segment by segment, and no brackets in the mark: URL_RE stops at "]", so the link would be cut short.
+  return noQuery.split("/").map(hideSegment).join("/") + tail;
 };
 
 /** Links lose their query, fragment and credentials; everything else loses token-shaped strings. */
@@ -30,8 +36,9 @@ export const redact = (text: string): string =>
 /** Verbs that can follow "or" to offer a second action ("Keep X or move to Y"): such a sentence is a choice, not one instruction. */
 const CHOICE_VERBS = new Set([...ACTION_VERBS, "ask", "use", "wait", "skip", "leave", "stay", "try", "pick", "choose", "drop", "cancel"]);
 const isChoice = (sentence: string): boolean => {
-  const after = /\bor\s+(?:please\s+)?([a-z]+)/i.exec(sentence)?.[1]?.toLowerCase();
-  return after !== undefined && CHOICE_VERBS.has(after);
+  // "or <verb> <to|the|a|for|...>" is a second action; "or log file" / "or test output" is a second object of one action.
+  const m = /\bor\s+(?:please\s+)?([a-z]+)\s+(the|a|an|to|for|it|them|one|on|with|up|back|over|until|in|this|that|your)\b/i.exec(sentence);
+  return m !== null && CHOICE_VERBS.has(m[1].toLowerCase());
 };
 
 /** True for an explicit `kind=todo` marker, or a blocker that asks nothing and has a sentence that is an instruction ("Apify rejects the token. Make a new one ..."). */
