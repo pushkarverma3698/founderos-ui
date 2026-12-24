@@ -71,9 +71,11 @@ describe("T-53 to-do classification", () => {
       expect(d?.kind).toBe("todo");
       expect(d?.title).not.toContain(id);
       expect(JSON.stringify(d?.steps)).not.toContain(id);
-      expect(d?.where ?? "").not.toContain(id);
+      expect(d?.where).toBe("[hidden]");
+      expect(d?.title).toBe("Rotate [hidden]");
       expect(redact(`key ${id}.`)).toBe("key [hidden].");
       expect(redact(`remove ${id}_old and old_${id}`)).toBe("remove [hidden]_old and old_[hidden]");
+      expect(redact("AKIA_abcdefghijkl")).toBe("[hidden]");
     }
   });
   it("toDecision builds a todo row with steps, link and where", () => {
