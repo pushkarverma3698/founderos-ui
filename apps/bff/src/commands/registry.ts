@@ -9,7 +9,7 @@ import {
 } from "@founderos/contract";
 import { record } from "../journal.js";
 import type { Deps } from "../routes/deps.js";
-import { answer, later, takeDefault } from "./decisions.js";
+import { answer, cant, done, later, takeDefault } from "./decisions.js";
 import { brief, release, status, waiting } from "./reads.js";
 import { makeCard } from "./tap.js";
 import { refuse, type Fail, type Handler, type Out } from "./types.js";
@@ -27,6 +27,8 @@ export const HANDLERS: Record<Exclude<CommandId, "approve-send" | "merge-pr" | "
   release: raw(release),
   "take-default": raw(takeDefault),
   later: raw(later),
+  done: raw(done),
+  cant: raw(cant),
   park: raw(park),
   answer: raw(answer),
   "file-idea": raw(fileIdea),
@@ -34,7 +36,7 @@ export const HANDLERS: Record<Exclude<CommandId, "approve-send" | "merge-pr" | "
   "rerun-ci": raw(rerunCi),
 };
 
-const DECISION_COMMANDS: ReadonlySet<CommandId> = new Set(["take-default", "later", "answer"]);
+const DECISION_COMMANDS: ReadonlySet<CommandId> = new Set(["take-default", "later", "answer", "done", "cant"]);
 const NO_TAP: ReadonlySet<Channel> = new Set(["voice", "car"]);
 
 /** A decision whose reason is not "other" (money, send, secret, ...) is a tier-2+ act: voice and car never touch it, as in Decide. */
@@ -73,6 +75,6 @@ export async function runCommand(deps: Deps, body: unknown, now: () => number = 
   }
   const out = await HANDLERS[id as keyof typeof HANDLERS](deps, parsedArgs.data as Record<string, unknown>);
   if (!out.ok) return out;
-  record(deps.journal, user, id, req.data.channel, parsedArgs.data as Record<string, unknown>, now());
+  if (!out.replay) record(deps.journal, user, id, req.data.channel, parsedArgs.data as Record<string, unknown>, now());
   return { ok: true, status: out.status ?? 200, result: { status: "ok", id, tier: def.tier, data: out.data } };
 }

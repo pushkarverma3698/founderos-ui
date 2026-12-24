@@ -15,20 +15,20 @@ export function decisionRoutes(deps: Deps): Hono {
   const keyOf = (c: { req: { header: (n: string) => string | undefined } }) => c.req.header("idempotency-key")?.slice(0, 128) || undefined;
 
   type Ctx = { req: { header: (n: string) => string | undefined; param: (n: string) => string } };
-  /** The buttons and the Drive loop use these routes: a held choice is journalled when accepted and dropped again on undo. */
-  const journalled = (c: Ctx, id: "take-default" | "later" | "answer", o: Out): Out => {
-    if (o.ok) record(deps.journal, userOf(c.req.header("Tailscale-User-Login")), id, "button", { decisionId: c.req.param("id") }, Date.now());
+  /** The buttons and the Drive loop use these routes: a newly held choice is journalled and dropped again on undo. A replayed Idempotency-Key held nothing, so it is not journalled. */
+  const journalled = (c: Ctx, id: "take-default" | "later" | "answer" | "done" | "cant", o: Out): Out => {
+    if (o.ok && !o.replay) record(deps.journal, userOf(c.req.header("Tailscale-User-Login")), id, "button", { decisionId: c.req.param("id") }, Date.now());
     return o;
   };
 
   r.get("/api/decisions", async (c) => c.json(DecisionListSchema.parse({ decisions: await deps.decisions.list() })));
   r.post("/api/decisions/:id/default", async (c) => reply(c, journalled(c, "take-default", await takeDefault(deps, { decisionId: c.req.param("id"), key: keyOf(c) }))));
   r.post("/api/decisions/:id/later", async (c) => reply(c, journalled(c, "later", await later(deps, { decisionId: c.req.param("id"), key: keyOf(c) }))));
-  r.post("/api/decisions/:id/done", async (c) => reply(c, await done(deps, { decisionId: c.req.param("id"), key: keyOf(c) })));
+  r.post("/api/decisions/:id/done", async (c) => reply(c, journalled(c, "done", await done(deps, { decisionId: c.req.param("id"), key: keyOf(c) }))));
   r.post("/api/decisions/:id/cant", async (c) => {
     const body = CantBodySchema.safeParse(await c.req.json().catch(() => ({})));
     if (!body.success) return c.json({ error: "body must be {text?}" }, 400);
-    return reply(c, await cant(deps, { decisionId: c.req.param("id"), text: body.data.text, key: keyOf(c) }));
+    return reply(c, journalled(c, "cant", await cant(deps, { decisionId: c.req.param("id"), text: body.data.text, key: keyOf(c) })));
   });
   r.post("/api/decisions/:id/undo", async (c) => {
     const out = await undo(deps, { decisionId: c.req.param("id") });

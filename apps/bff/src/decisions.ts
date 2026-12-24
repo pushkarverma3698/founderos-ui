@@ -9,7 +9,7 @@ export const SNOOZE_MS = 4 * 60 * 60_000;
 type HeldAction = DecisionAction | { kind: "later" };
 type Held = { action: HeldAction; timer: ReturnType<typeof setTimeout>; commitAt: number; writing?: boolean };
 export type ActionOutcome =
-  | { ok: true; result: DecisionActionResult }
+  | { ok: true; result: DecisionActionResult; /** a cached Idempotency-Key answer: nothing new was held */ replay?: true }
   | { ok: false; status: 404 | 409; error: string };
 
 /**
@@ -55,7 +55,7 @@ export function createDecisionService(adapter: Adapter, opts: { holdMs?: number;
     if (!key) return run(id, action);
     const slot = `${id}\u0000${key}`;
     const seen = replays.get(slot);
-    if (seen) return seen;
+    if (seen) return seen.then((o) => (o.ok ? { ...o, replay: true as const } : o));
     const first = run(id, action);
     replays.set(slot, first);
     if (replays.size > MAX_REPLAYS) replays.delete(replays.keys().next().value as string);
