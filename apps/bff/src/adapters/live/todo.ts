@@ -13,9 +13,7 @@ const URL_RE = /https?:\/\/[^\s)>\]"'`]+/i;
 /** Token-shaped strings: never carried into a to-do, so a key pasted into a card is not shown. */
 const SECRETISH = /\b(?:sk|pk|rk|ghp|gho|github_pat|xox[abprs]|apify_api|AKIA)[-_][A-Za-z0-9_-]{10,}\b|(?:AKIA|ASIA)[0-9A-Z]{16}|\b[A-Za-z0-9_-]{32,}\b/g;
 
-/** AWS key ids have no separator, so SECRETISH alone misses them inside a path. */
-const AWS_ID = /\b(?:AKIA|ASIA|AGPA|AIDA|AROA)[A-Z0-9]{16}\b/g;
-const hide = (t: string, mark = "[hidden]"): string => t.replace(AWS_ID, mark).replace(SECRETISH, mark);
+const hide = (t: string, mark = "[hidden]"): string => t.replace(SECRETISH, mark);
 
 /** A link keeps its scheme, host and path only: the query, fragment and any user:password@ carry secrets, and a token-shaped path segment is hidden. Trailing punctuation stays outside the link. */
 const cleanUrl = (url: string): string => {
