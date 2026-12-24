@@ -62,7 +62,26 @@ describe("T-53 to-do classification", () => {
     expect(redact(`Use ${secret} here`)).not.toContain(secret);
     const f = todoFields(`Put the key ${secret} in ~/.config/x/y.env. Done.`);
     expect(JSON.stringify(f)).not.toContain(secret);
-    expect(redact("See https://example.invalid/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")).toContain("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    expect(redact("See https://example.invalid/docs/getting-started")).toContain("https://example.invalid/docs/getting-started");
+  });
+  it("T-80 strips query values from the link and the steps", () => {
+    const secret = "hunter2hunter2";
+    const f = todoFields(`Open https://example.invalid/setup?token=${secret}&x=1#key=${secret} and paste the key. Done.`);
+    expect(f.url).toBe("https://example.invalid/setup");
+    expect(JSON.stringify(f)).not.toContain(secret);
+    expect(f.steps?.[0]).toContain("https://example.invalid/setup and paste");
+    const n = todoFields("Make a token.", `Link: https://example.invalid/t?access_token=${secret}`);
+    expect(n.url).toBe("https://example.invalid/t");
+    expect(redact(`Go to https://u:${secret}@example.invalid/a.`)).toBe("Go to https://example.invalid/a.");
+  });
+  it("T-80 redacts a secret-shaped value in a URL path", () => {
+    const key = "AKIAIOSFODNN7EXAMPLE";
+    const long = "a".repeat(40);
+    const f = todoFields(`Open https://example.invalid/keys/${key}/edit and https://example.invalid/k/${long}. Done.`);
+    expect(JSON.stringify(f)).not.toContain(key);
+    expect(JSON.stringify(f)).not.toContain(long);
+    expect(f.url).toBe("https://example.invalid/keys/hidden/edit");
+    expect(redact("See https://example.invalid/keys/sk-abcdefghijklmnop")).not.toContain("sk-abcdef");
   });
   it("toDecision builds a todo row with steps, link and where", () => {
     const row = { task: "T-9", title: "New token", status: "Blocked", asked: "2026-12-05T08:00Z", reversible: "yes", default: "", notes: "", blocker: "needs founder: Make a token at https://example.invalid/tokens. Put it in ~/.config/jobs/apify.env." };

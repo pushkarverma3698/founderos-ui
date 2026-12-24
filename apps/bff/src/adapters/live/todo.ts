@@ -13,9 +13,21 @@ const URL_RE = /https?:\/\/[^\s)>\]"'`]+/i;
 /** Token-shaped strings: never carried into a to-do, so a key pasted into a card is not shown. */
 const SECRETISH = /\b(?:sk|pk|rk|ghp|gho|github_pat|xox[abprs]|apify_api|AKIA)[-_][A-Za-z0-9_-]{10,}\b|\b[A-Za-z0-9_-]{32,}\b/g;
 
-/** Links are kept whole; everything else loses token-shaped strings. */
+/** AWS key ids have no separator, so SECRETISH alone misses them inside a path. */
+const AWS_ID = /\b(?:AKIA|ASIA|AGPA|AIDA|AROA)[A-Z0-9]{16}\b/g;
+const hide = (t: string, mark = "[hidden]"): string => t.replace(AWS_ID, mark).replace(SECRETISH, mark);
+
+/** A link keeps its scheme, host and path only: the query, fragment and any user:password@ carry secrets, and a token-shaped path segment is hidden. Trailing punctuation stays outside the link. */
+const cleanUrl = (url: string): string => {
+  const [, link = url, tail = ""] = /^(.*?)([.,;:!]*)$/s.exec(url) ?? [];
+  const noQuery = link.replace(/[?#].*$/s, "").replace(/^(https?:\/\/)[^/@]*@/i, "$1");
+  // No brackets in the mark: URL_RE stops at "]", so the link would be cut short.
+  return hide(noQuery, "hidden") + tail;
+};
+
+/** Links lose their query, fragment and credentials; everything else loses token-shaped strings. */
 export const redact = (text: string): string =>
-  text.split(/(https?:\/\/[^\s)>\]"'`]+)/i).map((part, i) => (i % 2 === 1 ? part : part.replace(SECRETISH, "[hidden]"))).join("");
+  text.split(/(https?:\/\/[^\s)>\]"'`]+)/i).map((part, i) => (i % 2 === 1 ? cleanUrl(part) : hide(part))).join("");
 
 /** True for an explicit `kind=todo` marker, or a blocker that asks nothing and has a sentence that is an instruction ("Apify rejects the token. Make a new one ..."). */
 export function isTodo(blocker: string, notes: string): boolean {
