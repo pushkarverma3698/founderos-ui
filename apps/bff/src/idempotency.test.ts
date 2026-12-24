@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockAdapter } from "./adapters/mock.js";
 import { createApp } from "./app.js";
+import { createJournalStore } from "./journal.js";
 
 const send = (app: ReturnType<typeof createApp>, path: string, key?: string, body?: unknown) =>
   app.request(path, {
@@ -45,5 +46,21 @@ describe("Idempotency-Key on decision actions", () => {
     const app = createApp(createMockAdapter());
     expect((await send(app, "/api/decisions/d-001/later", "k")).status).toBe(200);
     expect((await send(app, "/api/decisions/d-002/later", "k")).status).toBe(200);
+  });
+});
+
+describe("journal and Idempotency-Key replays (T-81)", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("a key resent after Undo holds nothing and journals nothing", async () => {
+    const journal = createJournalStore();
+    const app = createApp(createMockAdapter(), undefined, { journal });
+    expect((await send(app, "/api/decisions/d-001/later", "K")).status).toBe(200);
+    expect(journal.list("local")).toHaveLength(1);
+    expect((await send(app, "/api/decisions/d-001/undo")).status).toBe(200);
+    expect(journal.list("local")).toHaveLength(0);
+    expect((await send(app, "/api/decisions/d-001/later", "K")).status).toBe(200);
+    expect(journal.list("local")).toHaveLength(0);
   });
 });
