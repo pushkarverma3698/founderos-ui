@@ -5,7 +5,7 @@ import { queueOf } from "./describe.js";
 import { OfflineError, createQueue, idbStore, newKey, type QueuedAction } from "../../offline/queue.js";
 
 const REFRESH_MS = 15_000;
-export type Choice = "default" | "answer" | "later";
+export type Choice = "default" | "answer" | "later" | "done" | "cant";
 export type UndoState = { id: string; choice: Choice; commitAt: number };
 
 /** One POST with its Idempotency-Key. Returns the status; throws OfflineError when the request never reached the server. */
