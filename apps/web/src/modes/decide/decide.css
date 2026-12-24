@@ -52,3 +52,7 @@
 .decide__needs a, .decide__needs em { justify-self: start; }
 .decide__auto { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 1rem auto 0; padding: 0 1rem; max-width: 36rem; font-size: 0.9rem; }
 .decide__auto button { flex: none; min-height: 44px; padding: 0 18px; }
+
+.decide__todo { display: grid; gap: 0.5rem; max-width: 36rem; text-align: left; }
+.decide__steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 0.4rem; font: 500 18px/1.35 var(--f-body); overflow-wrap: anywhere; }
+.decide__todo code { overflow-wrap: anywhere; }

@@ -87,7 +87,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     const t = now();
     const [stuck, expiring] = await Promise.all([automerge.stuck(t), logins.expiring(t)]);
     const extra = [...stuck, ...expiring].filter((d) => (acked.get(d.id) ?? 0) <= t);
-    const list = [...flat.flatMap((x) => (x.d ? [x.d] : [])), ...(fix && (acked.get(fix.id) ?? 0) <= t ? [fix] : []), ...extra].sort((a, b) => a.askedAt.localeCompare(b.askedAt));
+    const list = [...flat.flatMap((x) => (x.d && (acked.get(x.d.id) ?? 0) <= t ? [x.d] : [])), ...(fix && (acked.get(fix.id) ?? 0) <= t ? [fix] : []), ...extra].sort((a, b) => a.askedAt.localeCompare(b.askedAt));
     lastWaiting = { at: now(), list };
     return list;
   }
@@ -244,7 +244,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     async applyDecision(id: string, action: DecisionAction): Promise<void> {
       const ref = parseDecisionId(id);
       const d = (await waiting()).find((x) => x.id === id);
-      if (d && d.kind && d.kind !== "tracker") {
+      if (d && d.kind && d.kind !== "tracker" && d.kind !== "todo") {
         // Nothing to write: the PR or the login is fixed by hand. Taking the default or answering says "I'll do it" and hides the item for a day; it returns if still true.
         acked.set(id, now() + ACK_MS);
         applied.set(id, { ...d, status: "done" });
@@ -252,7 +252,13 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
         return;
       }
       if (!ref || !d) throw new Error(`no waiting tracker row for ${id}`);
-      if (action.kind === "default") {
+      if (action.kind === "done") {
+        await tracker.unblock(ref.project, ref.task, { note: `done by Pushkar ${new Date(now()).toISOString()}` });
+      } else if (action.kind === "cant") {
+        // The row stays blocked; the note tells the routine why, and the app hides it for a day.
+        await tracker.note(ref.project, ref.task, `Pushkar can't do this yet${action.text ? `: ${action.text}` : ""} (${new Date(now()).toISOString()})`);
+        acked.set(id, now() + ACK_MS);
+      } else if (action.kind === "default") {
         if (!hasDefault(d)) throw new Error(`${id} has no default to take`);
         await tracker.unblock(ref.project, ref.task, { takeDefault: true });
       } else {
