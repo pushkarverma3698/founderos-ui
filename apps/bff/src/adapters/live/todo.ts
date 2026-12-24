@@ -29,12 +29,20 @@ const cleanUrl = (url: string): string => {
 export const redact = (text: string): string =>
   text.split(/(https?:\/\/[^\s)>\]"'`]+)/i).map((part, i) => (i % 2 === 1 ? cleanUrl(part) : hide(part))).join("");
 
+/** Verbs that can follow "or" to offer a second action ("Keep X or move to Y"): such a sentence is a choice, not one instruction. */
+const CHOICE_VERBS = new Set([...ACTION_VERBS, "ask", "use", "wait", "skip", "leave", "stay", "try", "pick", "choose", "drop", "cancel"]);
+const isChoice = (sentence: string): boolean => {
+  const after = /\bor\s+(?:please\s+)?([a-z]+)/i.exec(sentence)?.[1]?.toLowerCase();
+  return after !== undefined && CHOICE_VERBS.has(after);
+};
+
 /** True for an explicit `kind=todo` marker, or a blocker that asks nothing and has a sentence that is an instruction ("Apify rejects the token. Make a new one ..."). */
 export function isTodo(blocker: string, notes: string): boolean {
   if (EXPLICIT.test(blocker) || EXPLICIT.test(notes)) return true;
   const text = blocker.replace(EXPLICIT, "").replace(new RegExp(URL_RE.source, "gi"), " ").trim();
   if (!text || text.includes("?")) return false;
   return text.split(/(?<=[.!;:])\s+/).some((s) => {
+    if (isChoice(s)) return false;
     const first = /^(?:please\s+)?([a-z]+)/i.exec(s.trim())?.[1]?.toLowerCase();
     return first !== undefined && ACTION_VERBS.has(first);
   });
@@ -47,7 +55,7 @@ export function stepsOf(text: string): string[] {
   return [...parts.slice(0, 4), parts.slice(4).join(" ")];
 }
 
-/** Public pages for services the to-dos name, used when the text carries no link. First match wins. */
+/** Public pages for services the to-dos name, used when the text carries no link. Whole service names only, most specific first; first match wins. "meta" alone is a common word (meta description), so Meta needs a product word and sits last. */
 const SERVICE_LINKS: ReadonlyArray<[RegExp, string]> = [
   [/\bgithub\b.*\b(?:billing|payment|spending limit)\b|\b(?:billing|payment|spending limit)\b.*\bgithub\b/i, "https://github.com/settings/billing"],
   [/\bgithub\b.*\btoken\b|\btoken\b.*\bgithub\b/i, "https://github.com/settings/personal-access-tokens"],
@@ -57,7 +65,7 @@ const SERVICE_LINKS: ReadonlyArray<[RegExp, string]> = [
   [/\blinkedin\b.*\bexport\b|\bexport\b.*\blinkedin\b/i, "https://www.linkedin.com/mypreferences/d/download-my-data"],
   [/\baws\b/i, "https://console.aws.amazon.com/"],
   [/\bvercel\b/i, "https://vercel.com/dashboard"],
-  [/\bmeta\b|\bfacebook\b|\bwhatsapp\b/i, "https://developers.facebook.com/apps/"],
+  [/\bmeta (?:for )?(?:developers?|business|app|apps)\b|\bfacebook\b|\bwhatsapp\b/i, "https://developers.facebook.com/apps/"],
 ];
 
 /** The first http(s) link, trailing punctuation removed; else the page of a service the text names. */

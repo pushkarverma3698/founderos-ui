@@ -83,6 +83,18 @@ describe("T-53 to-do classification", () => {
     expect(f.url).toBe("https://example.invalid/keys/hidden/edit");
     expect(redact("See https://example.invalid/keys/sk-abcdefghijklmnop")).not.toContain("sk-abcdef");
   });
+  it("T-80 links the named service, not a loose word", () => {
+    expect(linkOf("Update the meta description in the Vercel settings.")).toBe("https://vercel.com/dashboard");
+    expect(linkOf("Add the app in Meta Developers.")).toBe("https://developers.facebook.com/apps/");
+    expect(linkOf("Connect WhatsApp.")).toBe("https://developers.facebook.com/apps/");
+    expect(linkOf("Fix the meta tags.")).toBeUndefined();
+  });
+  it("T-80 a choice with ' or ' between two actions is not a to-do", () => {
+    expect(isTodo("Keep the old runner or move to the new one", "")).toBe(false);
+    expect(isTodo("Make a token or ask for one", "")).toBe(false);
+    expect(isTodo("Open the page or the app. Paste the key.", "")).toBe(true);
+    expect(isTodo("Keep the old runner or move to the new one. Add the key to the env file.", "")).toBe(true);
+  });
   it("toDecision builds a todo row with steps, link and where", () => {
     const row = { task: "T-9", title: "New token", status: "Blocked", asked: "2026-12-05T08:00Z", reversible: "yes", default: "", notes: "", blocker: "needs founder: Make a token at https://example.invalid/tokens. Put it in ~/.config/jobs/apify.env." };
     const d = toDecision("jobs", row, Date.parse("2026-12-07T00:00:00Z"));
