@@ -11,7 +11,7 @@ const ACTION_VERBS = new Set([
 const EXPLICIT = /\bkind=todo\b/i;
 const URL_RE = /https?:\/\/[^\s)>\]"'`]+/i;
 /** Token-shaped strings: never carried into a to-do, so a key pasted into a card is not shown. */
-const SECRETISH = /\b(?:sk|pk|rk|ghp|gho|github_pat|xox[abprs]|apify_api|AKIA)[-_][A-Za-z0-9_-]{10,}\b|\b[A-Za-z0-9_-]{32,}\b/g;
+const SECRETISH = /\b(?:sk|pk|rk|ghp|gho|github_pat|xox[abprs]|apify_api)[-_][A-Za-z0-9_-]{10,}\b|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\b[A-Za-z0-9_-]{32,}\b/g;
 
 /** Links are kept whole; everything else loses token-shaped strings. */
 export const redact = (text: string): string =>
