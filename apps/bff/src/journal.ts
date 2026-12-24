@@ -34,6 +34,7 @@ export function createJournalStore(file?: string, opts: { undoMs?: number; now?:
     add(user, entry) {
       // A replayed request (same Idempotency-Key) replaces its own entry, never adds a second. Another command on the decision keeps its entry.
       const rest = (store.get()[user] ?? []).filter((r) => entry.decisionId === undefined || r.decisionId !== entry.decisionId || r.command !== entry.command);
+      for (const [k, w] of wrote) if (now() > w.until) wrote.delete(k);
       if (entry.decisionId !== undefined && entry.id !== undefined) wrote.set(`${user}\u0000${entry.decisionId}`, { id: entry.id, until: now() + undoMs });
       store.set({ ...store.get(), [user]: [...rest, entry].slice(-KEEP) });
     },

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { COMMAND_IDS } from "@founderos/contract";
 import { canTakeDefault, classify } from "./policy.js";
 
-const row = (o: Partial<{ reason: "money" | "secret" | "send" | "personal" | "data" | "access" | "other"; reversible: boolean; default: string; kind: "tracker" | "stuck-pr" | "login" }> = {}) => ({
+const row = (o: Partial<{ reason: "money" | "secret" | "send" | "personal" | "data" | "access" | "other"; reversible: boolean; default: string; kind: "tracker" | "stuck-pr" | "login" | "todo" }> = {}) => ({
   reason: "other" as const,
   reversible: true,
   default: "Hosted plan",
@@ -26,6 +26,15 @@ describe("classify: act on reversible work, ask only for the founder's list", ()
   it("reads and reversible work act", () => {
     for (const command of ["brief", "status", "waiting", "release", "later", "park", "file-idea", "build-now", "rerun-ci"] as const) {
       expect(classify({ command })).toEqual({ kind: "act" });
+    }
+  });
+
+  it("I did it and Can't on a to-do wait for his yes like a choice does (T-78)", () => {
+    for (const command of ["done", "cant"] as const) {
+      expect(classify({ command })).toEqual({ kind: "ask", why: "missing" });
+      expect(classify({ command, decision: row({ kind: "todo", reason: "money" }) })).toEqual({ kind: "ask", why: "money" });
+      expect(classify({ command, decision: row({ kind: "todo", reason: "send" }) })).toEqual({ kind: "ask", why: "send" });
+      expect(classify({ command, decision: row({ kind: "todo", default: "" }) })).toEqual({ kind: "act" });
     }
   });
 
