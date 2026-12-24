@@ -3,7 +3,9 @@ import { ChannelSchema } from "./command.js";
 
 /** One command that ran ok. Decisions that were undone inside the hold are removed again, so they never count. */
 export const JournalEntrySchema = z.object({
-  command: z.enum(["take-default", "answer", "later", "park", "build-now", "file-idea", "merge-pr"]),
+  command: z.enum(["take-default", "answer", "later", "done", "cant", "park", "build-now", "file-idea", "merge-pr"]),
+  /** Set by the BFF so an undo removes exactly the entry its action wrote. */
+  id: z.string().optional(),
   decisionId: z.string().optional(),
   channel: ChannelSchema,
   outcome: z.string(),
@@ -33,6 +35,8 @@ export function driveSummary(entries: JournalEntry[], trip: { startedAt: string;
   const parts: string[] = [];
   if (answered) parts.push(`${answered} answered${defaults ? ` (${defaults} took the default)` : ""}`);
   if (n("later")) parts.push(`${n("later")} snoozed`);
+  if (n("done")) parts.push(`${n("done")} done`);
+  if (n("cant")) parts.push(`${n("cant")} declined`);
   if (n("park")) parts.push(`${n("park")} parked`);
   if (n("build-now")) parts.push(plural(n("build-now"), "build started", "builds started"));
   if (n("merge-pr")) parts.push(`${n("merge-pr")} merged`);
