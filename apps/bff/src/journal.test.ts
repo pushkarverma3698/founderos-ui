@@ -3,6 +3,7 @@ import { BriefSchema, DriveSummarySchema, type DriveSummary } from "@founderos/c
 import { createApp } from "./app.js";
 import { createMockAdapter } from "./adapters/mock.js";
 import { createDecisionService } from "./decisions.js";
+import { createJournalStore } from "./journal.js";
 
 const make = () => {
   const adapter = createMockAdapter();
@@ -66,5 +67,34 @@ describe("drive summary", () => {
     await call(app, "/api/trips", { id: "t4", startedAt: start, endedAt: new Date(Date.now() + 1000).toISOString() });
     const b = BriefSchema.parse(await (await call(app, "/api/brief")).json());
     expect(b.drive?.text).toMatch(/^This drive: 1 parked/);
+  });
+});
+
+describe("to-do done and can't (T-78)", () => {
+  const todoIds = async (app: App) =>
+    ((await (await call(app, "/api/decisions")).json()) as { decisions: { id: string; kind: string; status: string }[] }).decisions.filter((d) => d.kind === "todo" && d.status === "waiting").map((d) => d.id);
+
+  it("I did it and Can't each add one entry, and undo removes exactly that entry", async () => {
+    const adapter = createMockAdapter({ todos: true });
+    const journal = createJournalStore();
+    const app = createApp(adapter, createDecisionService(adapter, { holdMs: 60_000 }), { journal });
+    const [a, b] = await todoIds(app);
+    expect(a && b).toBeTruthy();
+    expect((await call(app, `/api/decisions/${a}/done`, {})).status).toBe(200);
+    expect((await call(app, `/api/decisions/${b}/cant`, { text: "no access" })).status).toBe(200);
+    expect(journal.list("local").map((e) => [e.command, e.decisionId])).toEqual([["done", a], ["cant", b]]);
+    expect((await call(app, `/api/decisions/${a}/undo`, {})).status).toBe(200);
+    expect(journal.list("local").map((e) => [e.command, e.decisionId])).toEqual([["cant", b]]);
+  });
+
+  it("undo does not remove an older entry of the same decision", () => {
+    const j = createJournalStore();
+    const base = { channel: "button" as const, outcome: "ok", decisionId: "d1" };
+    j.add("u", { ...base, id: "old", command: "later", at: new Date().toISOString() });
+    j.add("u", { ...base, id: "new", command: "done", at: new Date().toISOString() });
+    j.undo("u", "d1");
+    expect(j.list("u").map((e) => e.id)).toEqual(["old"]);
+    j.undo("u", "d1");
+    expect(j.list("u").map((e) => e.id)).toEqual(["old"]);
   });
 });
