@@ -1,7 +1,7 @@
 import type { Brief, Decision, Event, IdeaCreated, IdeaDraft, IdeaPreview, Project, Run, RoutineStart } from "@founderos/contract";
 
 /** What the adapter is asked to write once the BFF's undo window has closed. "later" never reaches it. */
-export type DecisionAction = { kind: "default" } | { kind: "answer"; text: string };
+export type DecisionAction = { kind: "default" } | { kind: "answer"; text: string } | { kind: "done" } | { kind: "cant"; text?: string };
 
 /** An open PR that waits on the founder. `id` matches the stuck-PR decision id for the same PR, so the two never show twice. */
 export type WaitingPr = { id: string; project: string; number: number; title: string; url: string; openedAt: string };

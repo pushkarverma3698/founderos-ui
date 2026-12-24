@@ -59,7 +59,7 @@ const ROWS: ReadonlyArray<Row> = [
 ];
 
 /** Items that wait on him without a tracker row: a PR pr-automerge keeps refusing, a login about to expire. Invented. */
-function waitingItems(now: number): Decision[] {
+function waitingItems(now: number, todos: boolean): Decision[] {
   const base = { reason: "other", reversible: true, status: "waiting" } as const;
   return [
     {
@@ -85,11 +85,47 @@ function waitingItems(now: number): Decision[] {
       askedAt: new Date(now - 800 * MIN).toISOString(),
       kind: "login",
     },
+    ...(todos ? todoItems(now) : []),
   ];
 }
 
-export function buildDecisions(now: number): Decision[] {
-  return [...buildRows(now), ...waitingItems(now)];
+/** To-dos only he can do (T-53). Kept out of the default mock so the existing Decide specs keep their ordinary queue; the demo and the tests ask for them. */
+function todoItems(now: number): Decision[] {
+  const base = { reason: "other", reversible: true, status: "waiting" } as const;
+  return [
+    {
+      ...base,
+      id: "todo-harbor-12",
+      projectId: "harbor",
+      taskId: "T-12",
+      title: "Point the web address",
+      question: "Point harbor.example.invalid at the server. Open the DNS page and add an A record. Wait for it to resolve.",
+      default: "",
+      askedAt: new Date(now - 2 * MIN).toISOString(),
+      kind: "todo",
+      steps: ["Point harbor.example.invalid at the server.", "Open the DNS page and add an A record.", "Wait for it to resolve."],
+      url: "https://example.invalid/dns",
+    },
+    {
+      ...base,
+      id: "todo-quill-9",
+      projectId: "quill",
+      taskId: "T-9",
+      title: "Voice service key",
+      reason: "secret",
+      question: "Create a voice service key. Put it in ~/.config/quill/voice.env as VOICE_KEY.",
+      default: "",
+      askedAt: new Date(now - 1 * MIN).toISOString(),
+      kind: "todo",
+      steps: ["Create a voice service key.", "Put it in ~/.config/quill/voice.env as VOICE_KEY."],
+      where: "~/.config/quill/voice.env",
+      url: "https://example.invalid/keys",
+    },
+  ];
+}
+
+export function buildDecisions(now: number, todos = false): Decision[] {
+  return [...buildRows(now), ...waitingItems(now, todos)];
 }
 
 function buildRows(now: number): Decision[] {

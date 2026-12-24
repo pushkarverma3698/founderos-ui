@@ -15,9 +15,9 @@ export function reasonText(reason: DecisionReason): string {
   return REASON_WORDS[reason];
 }
 
-/** A gated row has no swipe shortcut: the buttons are the only way to answer it. */
-export function isGated(d: Pick<Decision, "reason">): boolean {
-  return d.reason !== "other";
+/** A gated row (and every to-do) has no swipe or voice shortcut: the buttons are the only way to answer it. */
+export function isGated(d: Pick<Decision, "reason"> & { kind?: Decision["kind"] }): boolean {
+  return d.reason !== "other" || d.kind === "todo";
 }
 
 /** Waiting rows only, oldest first. */

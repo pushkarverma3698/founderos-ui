@@ -1,5 +1,6 @@
 import type { Decision, DecisionReason } from "@founderos/contract";
 import type { TrackerRow } from "./tracker.js";
+import { isTodo, redact, todoFields } from "./todo.js";
 
 /** A decision id is "<project>:<T-n>", so it round-trips to the tracker row. */
 export const decisionId = (project: string, task: string): string => `${project}:${task}`;
@@ -45,11 +46,14 @@ export function toDecision(project: string, row: TrackerRow, now: number): Decis
     question = note.question;
     if (!dflt) dflt = note.default;
   }
+  const todo = isTodo(question, row.notes ?? "") ? todoFields(question, row.notes ?? "") : undefined;
+  if (todo) question = redact(question.replace(/\bkind=todo\b/i, "").trim());
   return {
+    ...todo,
     id: decisionId(project, row.task ?? ""),
     projectId: project,
     taskId: row.task ?? "",
-    title: row.title ?? "",
+    title: todo ? redact(row.title ?? "") : (row.title ?? ""),
     question,
     default: dflt,
     reason: reasonOf(`${row.title ?? ""} ${question}`),
