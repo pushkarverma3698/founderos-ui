@@ -80,7 +80,7 @@ test("brief: empty state says when it was last seen", async ({ page }, info) => 
     route.fulfill({ json: { since: new Date(Date.now() - 3_600_000).toISOString(), generatedAt: new Date().toISOString(), projects: [] } }),
   );
   await page.goto("/brief");
-  await expect(page.getByTestId("brief-empty")).toHaveText(/^Nothing moved since \d{1,2}:\d{2} [ap]m$/);
+  await expect(page.getByTestId("brief-empty")).toHaveText(/^Nothing moved since \d{1,2}:\d{2} [ap]m(?: on \d{1,2} [A-Z][a-z]{2})?$/); // an hour ago is yesterday just after midnight
   await page.waitForTimeout(500);
   await page.screenshot({ path: `e2e-screenshots/brief-empty-${info.project.name}.png` });
 });
