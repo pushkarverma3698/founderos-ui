@@ -50,6 +50,7 @@ describe("T-53 to-do classification", () => {
     expect(linkOf("Make a new token in the Apify console.")).toBe("https://console.apify.com/settings/integrations");
     expect(linkOf("Put an access key for the AWS account on the server.")).toBe("https://console.aws.amazon.com/");
     expect(linkOf("Go to https://example.invalid/x, not AWS.")).toBe("https://example.invalid/x");
+    expect(linkOf("Add a read-only GitHub token to the repo's CI settings.")).toBe("https://github.com/settings/personal-access-tokens");
   });
   it("names where a key goes", () => {
     expect(whereOf("Put it in ~/.config/jobs/apify.env as APIFY_TOKEN.")).toBe("~/.config/jobs/apify.env");

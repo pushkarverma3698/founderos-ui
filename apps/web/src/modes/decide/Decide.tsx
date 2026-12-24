@@ -66,6 +66,7 @@ export function Decide({ state, needs = [], batch }: { state: State; needs?: rea
         else if (e.key === "2" || e.key === "l") void choose(id, "later");
         else if (e.key === "3") void choose(id, "cant");
         else if (e.key === "4" && card.default) void choose(id, "default");
+        else if (e.key === "r") setTyping(true);
         else if (e.key === "u" && undo) void undoLast();
         return;
       }
@@ -133,12 +134,13 @@ export function Decide({ state, needs = [], batch }: { state: State; needs?: rea
         </p>
       )}
       <div className="home__slot decide__slot" data-testid="answer-slot">
-        {card && card.kind === "todo" && (
+        {card && card.kind === "todo" && !typing && (
           <>
             <button type="button" data-testid="todo-done" onClick={() => void choose(card.id, "done")}>I did it</button>
             <button type="button" data-testid="todo-later" onClick={() => void choose(card.id, "later")}>Later</button>
             <button type="button" data-testid="todo-cant" onClick={() => void choose(card.id, "cant")}>Can't</button>
             {card.default && <button type="button" data-testid="take-default" onClick={() => void choose(card.id, "default")}>Take default</button>}
+            <button type="button" data-testid="todo-reply" onClick={() => setTyping(true)}>Reply</button>
           </>
         )}
         {card && card.kind !== "todo" && !typing && (
@@ -150,13 +152,14 @@ export function Decide({ state, needs = [], batch }: { state: State; needs?: rea
             <button type="button" data-testid="later" onClick={() => void choose(card.id, "later")}><kbd>3</kbd> Later</button>
           </>
         )}
-        {card && card.kind !== "todo" && typing && (
+        {card && typing && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
               if (text.trim()) void choose(card.id, "answer", text.trim());
             }}
           >
+            {card.kind === "todo" && <p className="home__detail" data-testid="todo-no-keys">A result, an address or a choice. Never a key: keys go where the steps say.</p>}
             <input data-testid="answer-text" aria-label="Your answer" value={text} autoFocus onChange={(e) => setText(e.target.value)} />
             <button type="submit" data-testid="answer-send" disabled={!text.trim()}>Send</button>
             <button type="button" onClick={() => setTyping(false)}>Back</button>

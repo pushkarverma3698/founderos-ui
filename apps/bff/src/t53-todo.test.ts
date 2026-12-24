@@ -96,10 +96,11 @@ describe("T-53 to-dos (live)", () => {
     expect(back?.question).toContain("rejected too");
   });
 
-  it("a to-do takes no typed answer", async () => {
+  it("a to-do still takes a typed reply (a pasted result, an address, a choice)", async () => {
     const { app, writes } = setup();
-    expect((await post(app, "/api/decisions/orbit:T-1/answer", { text: "sk-whatever" })).status).toBe(409);
-    expect(writes).toEqual([]);
+    expect((await post(app, "/api/decisions/orbit:T-1/answer", { text: "it printed OK" })).status).toBe(200);
+    await settle();
+    expect(writes).toEqual([["tracker", "unblock", "T-1", "--project", "orbit", "--note=it printed OK"]]);
   });
 
   it("done and cant are refused for a plain question", async () => {

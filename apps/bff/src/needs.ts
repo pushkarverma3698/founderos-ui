@@ -19,6 +19,7 @@ function fromDecision(d: Decision): Need {
   const base = { id: d.id, project: d.projectId, why: d.question, askedAt: d.askedAt };
   if (d.kind === "stuck-pr") return { ...base, source: "pr", what: `${d.taskId}: ${d.title.replace(/^PR #\d+ /, "")}`, default: `${d.default}. Until then it does not merge.`, action: { label: "Open PR", ...(d.url ? { url: d.url } : {}), decisionId: d.id } };
   if (d.kind === "login") return { ...base, source: "login", what: d.title, default: d.default, action: { label: "Renew login", decisionId: d.id } };
+  if (d.kind === "todo") return { ...base, source: "tracker", what: d.title, default: d.default || "Nothing happens until you do it.", action: { label: "Do it, then tap I did it", decisionId: d.id } };
   return {
     ...base,
     source: "tracker",

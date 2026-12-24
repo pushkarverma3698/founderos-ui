@@ -38,6 +38,7 @@ export function stepsOf(text: string): string[] {
 /** Public pages for services the to-dos name, used when the text carries no link. First match wins. */
 const SERVICE_LINKS: ReadonlyArray<[RegExp, string]> = [
   [/\bgithub\b.*\b(?:billing|payment|spending limit)\b|\b(?:billing|payment|spending limit)\b.*\bgithub\b/i, "https://github.com/settings/billing"],
+  [/\bgithub\b.*\btoken\b|\btoken\b.*\bgithub\b/i, "https://github.com/settings/personal-access-tokens"],
   [/\bapify\b/i, "https://console.apify.com/settings/integrations"],
   [/\bbotfather\b/i, "https://t.me/BotFather"],
   [/\brazorpay\b/i, "https://dashboard.razorpay.com/app/keys"],
