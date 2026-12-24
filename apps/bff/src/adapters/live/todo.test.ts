@@ -95,6 +95,21 @@ describe("T-53 to-do classification", () => {
     expect(isTodo("Open the page or the app. Paste the key.", "")).toBe(true);
     expect(isTodo("Keep the old runner or move to the new one. Add the key to the env file.", "")).toBe(true);
   });
+  it("hides a real-shaped AWS access key id (no separator) in steps, title and where", () => {
+    for (const id of ["AKIAIOSFODNN7EXAMPLE", "ASIAIOSFODNN7EXAMPLE"]) {
+      const row = { task: "T-4", title: `Rotate ${id}`, status: "Blocked", asked: "2026-12-05T08:00Z", reversible: "yes", default: "", notes: "", blocker: `needs founder: Delete the key ${id}. Put the new one in \`${id}\`.` };
+      const d = toDecision("jobs", row, Date.parse("2026-12-07T00:00:00Z"));
+      expect(d?.kind).toBe("todo");
+      expect(d?.title).not.toContain(id);
+      expect(JSON.stringify(d?.steps)).not.toContain(id);
+      expect(d?.where).toBe("[hidden]");
+      expect(d?.title).toBe("Rotate [hidden]");
+      expect(redact(`key ${id}.`)).toBe("key [hidden].");
+      expect(redact(`remove ${id}_old and old_${id}`)).toBe("remove [hidden]_old and old_[hidden]");
+      expect(redact("AKIA_abcdefghijkl")).toBe("[hidden]");
+      expect(redact(`KEY${id}`)).toBe("KEY[hidden]");
+    }
+  });
   it("toDecision builds a todo row with steps, link and where", () => {
     const row = { task: "T-9", title: "New token", status: "Blocked", asked: "2026-12-05T08:00Z", reversible: "yes", default: "", notes: "", blocker: "needs founder: Make a token at https://example.invalid/tokens. Put it in ~/.config/jobs/apify.env." };
     const d = toDecision("jobs", row, Date.parse("2026-12-07T00:00:00Z"));
