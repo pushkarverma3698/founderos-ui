@@ -36,7 +36,8 @@ export function classify({ command, prBase, decision }: PolicyInput): Verdict {
     if (!prBase || PROD.has(prBase.trim().toLowerCase())) return ask("main");
     return ACT;
   }
-  if (command === "take-default" || command === "answer") {
+  // done and cant settle a to-do as he says, so they wait for the same yes as a choice on that row.
+  if (command === "take-default" || command === "answer" || command === "done" || command === "cant") {
     if (!decision) return ask("missing");
     if (decision.kind === "login") return ask("access");
     if (decision.kind === "stuck-pr" || decision.kind === "fix-questions") return ask("missing");

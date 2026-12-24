@@ -63,4 +63,23 @@ describe("journal and Idempotency-Key replays (T-81)", () => {
     expect((await send(app, "/api/decisions/d-001/later", "K")).status).toBe(200);
     expect(journal.list("local")).toHaveLength(0);
   });
+
+  it("I did it resent after Undo journals nothing either", async () => {
+    const journal = createJournalStore();
+    const app = createApp(createMockAdapter({ todos: true }), undefined, { journal });
+    const list = (await (await app.request("/api/decisions")).json()) as { decisions: { id: string; kind: string; status: string }[] };
+    const id = list.decisions.find((d) => d.kind === "todo" && d.status === "waiting")?.id ?? "";
+    expect((await send(app, `/api/decisions/${id}/done`, "K")).status).toBe(200);
+    expect((await send(app, `/api/decisions/${id}/undo`)).status).toBe(200);
+    expect((await send(app, `/api/decisions/${id}/done`, "K")).status).toBe(200);
+    expect(journal.list("local")).toHaveLength(0);
+  });
+
+  it("a real repeat on the same decision keeps both entries", () => {
+    const j = createJournalStore();
+    const e = { command: "later" as const, decisionId: "d1", channel: "button" as const, outcome: "ok", at: new Date().toISOString() };
+    j.add("u", { ...e, id: "first" });
+    j.add("u", { ...e, id: "second" });
+    expect(j.list("u").map((x) => x.id)).toEqual(["first", "second"]);
+  });
 });
