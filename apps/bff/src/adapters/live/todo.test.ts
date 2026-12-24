@@ -76,6 +76,7 @@ describe("T-53 to-do classification", () => {
       expect(redact(`key ${id}.`)).toBe("key [hidden].");
       expect(redact(`remove ${id}_old and old_${id}`)).toBe("remove [hidden]_old and old_[hidden]");
       expect(redact("AKIA_abcdefghijkl")).toBe("[hidden]");
+      expect(redact(`KEY${id}`)).toBe("KEY[hidden]");
     }
   });
   it("toDecision builds a todo row with steps, link and where", () => {
