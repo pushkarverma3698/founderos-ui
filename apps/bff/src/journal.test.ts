@@ -85,6 +85,8 @@ describe("to-do done and can't (T-78)", () => {
     expect(journal.list("local").map((e) => [e.command, e.decisionId])).toEqual([["done", a], ["cant", b]]);
     expect((await call(app, `/api/decisions/${a}/undo`, {})).status).toBe(200);
     expect(journal.list("local").map((e) => [e.command, e.decisionId])).toEqual([["cant", b]]);
+    expect((await call(app, `/api/decisions/${b}/undo`, {})).status).toBe(200);
+    expect(journal.list("local")).toEqual([]);
   });
 
   it("undo does not remove an older entry of the same decision", () => {
@@ -96,5 +98,14 @@ describe("to-do done and can't (T-78)", () => {
     expect(j.list("u").map((e) => e.id)).toEqual(["old"]);
     j.undo("u", "d1");
     expect(j.list("u").map((e) => e.id)).toEqual(["old"]);
+  });
+
+  it("an undo after the hold committed never drops that committed entry", () => {
+    let t = 0;
+    const j = createJournalStore(undefined, { undoMs: 10_000, now: () => t });
+    j.add("u", { id: "later", command: "later", decisionId: "d1", channel: "button", outcome: "ok", at: new Date(t).toISOString() });
+    t = 60_000; // the Later committed; a held auto-default (which writes no entry) is then undone
+    j.undo("u", "d1");
+    expect(j.list("u").map((e) => e.id)).toEqual(["later"]);
   });
 });
