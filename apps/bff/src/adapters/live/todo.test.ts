@@ -198,4 +198,60 @@ describe("T-53 to-do classification", () => {
     expect(redact(`See https://github.com/acme/widgets/commit/ghp_abcdefghijklmnopqrstuvwxyz0123`)).toBe("See https://github.com/acme/widgets/commit/hidden");
     expect(redact(`See https://github.com/acme/${sha}/x`)).toBe("See https://github.com/acme/hidden/x");
   });
+  it("T-83 (2) secret names match whole parts: authuser, design, signup, author, country_code stay", () => {
+    expect(redact("Open https://x.invalid/a?authuser=1&design=b&signup=y&author=z&country_code=IN now")).toBe("Open https://x.invalid/a?authuser=1&design=b&signup=y&author=z&country_code=IN now");
+    expect(redact("Open https://x.invalid/a?pw=1&pin=2&token=3&access_token=4&client_secret=5&api_key=6&accessToken=7&code=8&ok=1 now")).toBe("Open https://x.invalid/a?ok=1 now");
+  });
+  it("T-83 (3) a bare host after a password holding / ? # loses the password", () => {
+    expect(redact("Use http://u:p/ss@localhost/a now")).toBe("Use http://localhost/a now");
+    expect(redact("Use http://u:p?ss@intranet/a now")).toBe("Use http://intranet/a now");
+    expect(redact("Use http://u:p#ss@localhost now")).toBe("Use http://localhost now");
+  });
+  it("T-83 (4) the Meta exclusion is case-insensitive and wider", () => {
+    for (const t of ["Update the Meta Description", "Fix Meta Tags", "Add Meta keywords", "Write the META title", "Do the Meta-analysis", "Set meta data"]) expect(linkOf(t)).toBeUndefined();
+    expect(linkOf("Renew the Meta token")).toBe("https://developers.facebook.com/apps/");
+  });
+  it("T-83 (5) a digit-leading password with / is stripped, host:port/path stays", () => {
+    expect(redact("Open https://u:1234/5@host.invalid/a now")).toBe("Open https://host.invalid/a now");
+    expect(redact("Open https://host.invalid:8080/path now")).toBe("Open https://host.invalid:8080/path now");
+  });
+  it("T-83 (6) an email or @handle later in the link does not replace the real host", () => {
+    expect(redact("Open https://u:pw@host.invalid/a?email=me@x.invalid now")).toBe("Open https://host.invalid/a now");
+    expect(redact("Open https://u:pw@host.invalid/a/@someone.invalid now")).toBe("Open [link hidden] now");
+  });
+  it("T-83 (7) a token with / inside a hash route segment is fully hidden", () => {
+    const out = redact("Open https://x.invalid/app#/cb/access_token=abc/defgh&state=ok now");
+    expect(out).not.toContain("defgh");
+    expect(out).not.toContain("abc");
+  });
+  it("T-83 (8) a double-encoded nested redirect carrying a token is dropped", () => {
+    const out = redact("Open https://x.invalid/a?next=https%253A%252F%252Fy.invalid%252Fcb%253Ftoken%253Dhunter2&ok=1 now");
+    expect(out).toBe("Open https://x.invalid/a?ok=1 now");
+  });
+  it("T-83 (9) a comma before or keeps log in or sign up one action", () => {
+    expect(isTodo("Log in, or sign up for the service.", "")).toBe(true);
+  });
+  it("T-83 (10) a valueless query part is dropped unless it is a plain lowercase word", () => {
+    expect(redact("Open https://app.example.invalid/verify?9f8e7d6c5b4a to confirm")).toBe("Open https://app.example.invalid/verify to confirm");
+    expect(redact("Open https://app.example.invalid/f?edit now")).toBe("Open https://app.example.invalid/f?edit now");
+    expect(redact("Open https://app.example.invalid/f?raw&Ab12Cd34 now")).toBe("Open https://app.example.invalid/f?raw now");
+  });
+});
+
+describe("T-83 lead review", () => {
+  it("names beta dropped stay dropped unless known ordinary; host:port with a later @ keeps its host", () => {
+    expect(redact("Open https://x.invalid/cb?authcode=q1&Code=q2&accesskey=q3&xsig=q4&authuser=0&zip_code=12345 now")).toBe("Open https://x.invalid/cb?authuser=0&zip_code=12345 now");
+    expect(redact("Open https://host.invalid:8080/a?email=me@x.invalid now")).toBe("Open https://host.invalid:8080/a now");
+    expect(redact("Open https://localhost:8080/a?email=me@x.invalid now")).toBe("Open https://localhost:8080/a now");
+    expect(redact("Open https://u:1234/5@host.invalid/a now")).toBe("Open https://host.invalid/a now");
+  });
+  it("a password holding @host:port or @dotted.name goes whole; a bare host:port with an email in its query keeps its host; a literal % param stays", () => {
+    expect(redact("Open https://u:p@a:1/x@host.invalid/a now")).toBe("Open [link hidden] now");
+    expect(redact("Open https://u:p@ab.cd/x@host.invalid/a now")).toBe("Open [link hidden] now");
+    expect(redact("Open http://jenkins:8080/job/a?by=me@x.invalid&y=1 now")).toBe("Open http://jenkins:8080/job/a?y=1 now");
+    expect(redact("Open https://x.invalid/s?q=100%25 now")).toBe("Open https://x.invalid/s?q=100%25 now");
+  });
+  it("an oauth code param is still dropped, a country code is kept", () => {
+    expect(redact("Open https://x.invalid/cb?oauth_code=q1w2e3&country_code=in now")).toBe("Open https://x.invalid/cb?country_code=in now");
+  });
 });
