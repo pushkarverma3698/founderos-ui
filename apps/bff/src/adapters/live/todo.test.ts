@@ -301,3 +301,13 @@ describe("T-85 userinfo shapes that slipped", () => {
     }
   });
 });
+
+describe("T-86 digit-led password with a path and @host in the query", () => {
+  it("hides the whole link, path or not", () => {
+    for (const t of ["https://u:12/x?k=v@host.invalid", "https://u:12/x/y?k=v@host.invalid/z", "https://u:12/x#k=v@host.invalid"]) {
+      const out = redact(`see ${t} now`);
+      expect(out).not.toMatch(/12|\/x|k=v/);
+      expect(out).toBe("see [link hidden] now");
+    }
+  });
+});

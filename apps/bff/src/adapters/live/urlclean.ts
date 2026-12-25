@@ -42,7 +42,6 @@ const AMBIGUOUS = -2;
  * (host:3000/node_modules/@types/x), and a digit-only segment before a dotted host after a non-host user (u:1234/5@host.invalid). A name@dotted segment (jenkins:8080/a/me@x.invalid) is ambiguous.
  */
 const portAmbiguous = (rest: string, hostLike: boolean): boolean => {
-  const noPath = /^[^/@:?#]+:\d+[?#]/.test(rest);
   for (let at = rest.indexOf("@"); at >= 0; at = rest.indexOf("@", at + 1)) {
     const after = rest.slice(at + 1);
     const dotted = HOST_AFTER_AT.test(after);
@@ -51,7 +50,7 @@ const portAmbiguous = (rest: string, hostLike: boolean): boolean => {
     const prev = rest[at - 1] ?? "";
     if (IN_QUERY.test(rest.slice(0, at))) {
       if (/^[A-Za-z0-9.-]+\//.test(after)) return true; // a host then a path: not an email
-      if (noPath && !hostLike) return true; // u:12?k=v@host.invalid: no path, so a password cut at ? reads the same as a query
+      if (!hostLike) return true; // u:12/x?k=v@host.invalid: a password cut at / or ? reads the same as a path and query, so hide it whole
     } else if (dotted ? hostLike || prev === "/" || prev === "#" || !/^\d*$/.test(/[^/#]*$/.exec(rest.slice(0, at))?.[0] ?? "") : prev !== "/" && prev !== "#") return true;
   }
   return false;
