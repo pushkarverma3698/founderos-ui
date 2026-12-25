@@ -255,3 +255,49 @@ describe("T-83 lead review", () => {
     expect(redact("Open https://x.invalid/cb?oauth_code=q1w2e3&country_code=in now")).toBe("Open https://x.invalid/cb?country_code=in now");
   });
 });
+
+describe("T-84 ambiguous host:port and user:password links", () => {
+  const hidden = (t: string): void => expect(redact(`Open ${t} now`)).toBe("Open [link hidden] now");
+  it("(1) a bare-name host:port link with a dotted @name later in path or hash is not rewritten to another host", () => {
+    for (const t of ["http://jenkins:8080/a/@b.c", "http://jenkins:8080/a#@b.c"]) {
+      const out = redact(`Open ${t} now`);
+      expect(out).not.toMatch(/^Open b\.c|https?:\/\/b\.c/);
+      expect(out).toBe("Open [link hidden] now");
+    }
+  });
+  it("(2) a digit-leading password with / before a bare host is not shown", () => {
+    hidden("https://u:1234/5@localhost/a");
+    expect(redact("Open http://localhost:3000/node_modules/@types/node now")).toBe("Open http://localhost:3000/node_modules/@types/node now");
+  });
+  it("(3) a double-encoded nested redirect with a bad escape at the end is still dropped", () => {
+    const out = redact("Open https://x.invalid/a?next=%2574oken%253Dhunter2%25&y=1 now");
+    expect(out).not.toContain("hunter2");
+    expect(out).toBe("Open https://x.invalid/a?y=1 now");
+  });
+  it("(4) a dotted user name with a digit-leading password holding / does not keep the password", () => {
+    hidden("https://first.last:1234/5@host.invalid/a");
+    hidden("https://first.last:1234/5@localhost/a");
+  });
+  it("(5) a digit-led password holding ?k=v does not show the password", () => {
+    hidden("https://u:12?k=v@host.invalid/a");
+    expect(redact("Open https://host.invalid:8080/a?by=me@x.invalid&y=1 now")).toBe("Open https://host.invalid:8080/a?y=1 now");
+  });
+});
+
+describe("T-85 userinfo shapes that slipped", () => {
+  const hidden = (t: string): void => expect(redact(`Open ${t} now`)).toBe("Open [link hidden] now");
+  it("(1) a digit-led password holding ?k=v with no path after the real host is hidden", () => {
+    for (const t of ["https://u:12?k=v@host.invalid", "https://u:12?k=v@host.invalid?z=1", "https://u:12#k=v@host.invalid"]) {
+      const out = redact(`Open ${t} now`);
+      expect(out).not.toMatch(/k=v|:12/);
+      hidden(t);
+    }
+  });
+  it("(2) a bare-name host:port link with name@dotted inside a path or hash segment keeps its own host", () => {
+    for (const t of ["http://jenkins:8080/a/me@x.invalid", "http://jenkins:8080/a#me@x.invalid", "http://jenkins:8080/a/me@x.invalid/b"]) {
+      const out = redact(`Open ${t} now`);
+      expect(out).not.toMatch(/^Open (?:https?:\/\/)?x\.invalid/);
+      hidden(t);
+    }
+  });
+});
