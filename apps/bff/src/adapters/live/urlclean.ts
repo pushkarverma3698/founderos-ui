@@ -36,6 +36,27 @@ const hostStart = (rest: string, portLike: boolean): number => {
 };
 const AMBIGUOUS = -2;
 /**
+ * A user:digits... or host:port... link (rest) where an @ may be userinfo: the reading user:password@host and the reading
+ * host:port/path-with-@ cannot be told apart, so the link is hidden whole (no password text, no link to a wrong host).
+ * Not ambiguous: an email in a query value (me@x.invalid&..), an @name at a path segment start after a bare name
+ * (host:3000/node_modules/@types/x), and a digit-only segment before a dotted host after a non-host user (u:1234/5@host.invalid). A name@dotted segment (jenkins:8080/a/me@x.invalid) is ambiguous.
+ */
+const portAmbiguous = (rest: string, hostLike: boolean): boolean => {
+  const noPath = /^[^/@:?#]+:\d+[?#]/.test(rest);
+  for (let at = rest.indexOf("@"); at >= 0; at = rest.indexOf("@", at + 1)) {
+    const after = rest.slice(at + 1);
+    const dotted = HOST_AFTER_AT.test(after);
+    const bare = !dotted && BARE_AFTER_AT.test(after);
+    if (!dotted && !bare) continue;
+    const prev = rest[at - 1] ?? "";
+    if (IN_QUERY.test(rest.slice(0, at))) {
+      if (/^[A-Za-z0-9.-]+\//.test(after)) return true; // a host then a path: not an email
+      if (noPath && !hostLike) return true; // u:12?k=v@host.invalid: no path, so a password cut at ? reads the same as a query
+    } else if (dotted ? hostLike || prev === "/" || prev === "#" || !/^\d*$/.test(/[^/#]*$/.exec(rest.slice(0, at))?.[0] ?? "") : prev !== "/" && prev !== "#") return true;
+  }
+  return false;
+};
+/**
  * user:password@ goes. With user: (not host:port) the password runs to the host @ (see hostStart), so any character in it
  * (/ ? # @ a quote) goes with it. host:8080/path is a port, unless a dotted host follows an @ (u:1234/5@host.invalid).
  * Without a password, user@ counts only before the first / ? or #, so an @ further down a path (npmjs.com/package/@types,
@@ -51,6 +72,7 @@ const stripUserinfo = (text: string): string =>
       // host.example:8080/... or localhost:8080/... is a host and port, not user:password: a later @ (an email in the query) is not userinfo.
       const user = rest.slice(0, rest.indexOf(":"));
       const hostLike = portLike && (user.includes(".") || user.toLowerCase() === "localhost");
+      if (portLike && portAmbiguous(rest, hostLike)) return "[link hidden]";
       if (at > 0 && !hostLike && (!portLike || HOST_AFTER_AT.test(rest.slice(at)))) return scheme + rest.slice(at);
     }
     const authority = rest.split(/[/?#]/, 1)[0] ?? "";
@@ -88,7 +110,8 @@ const decode = (s: string): string | undefined => {
     } catch {
       // allow-failopen: a throw after a good pass is a literal % that the last decode produced (100%25 -> 100%); the value is
       // still checked for secret shape and nested queries by safePair. Malformed on the first pass: unreadable, dropped.
-      return i === 0 ? undefined : cur;
+      // A still-encoded ? = & # or @ in cur means a nested layer is half-decoded (a bad escape at the end): dropped.
+      return i === 0 || /%(?:3f|3d|26|23|40)/i.test(cur) ? undefined : cur;
     }
     if (next === cur) return cur;
     cur = next;
