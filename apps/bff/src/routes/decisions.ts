@@ -15,9 +15,9 @@ export function decisionRoutes(deps: Deps): Hono {
   const keyOf = (c: { req: { header: (n: string) => string | undefined } }) => c.req.header("idempotency-key")?.slice(0, 128) || undefined;
 
   type Ctx = { req: { header: (n: string) => string | undefined; param: (n: string) => string } };
-  /** The buttons and the Drive loop use these routes: a held choice is journalled when accepted and dropped again on undo. */
+  /** The buttons and the Drive loop use these routes: a newly held choice is journalled and dropped again on undo. A replayed Idempotency-Key held nothing, so it is not journalled. */
   const journalled = (c: Ctx, id: "take-default" | "later" | "answer" | "done" | "cant", o: Out): Out => {
-    if (o.ok) record(deps.journal, userOf(c.req.header("Tailscale-User-Login")), id, "button", { decisionId: c.req.param("id") }, Date.now());
+    if (o.ok && !o.replay) record(deps.journal, userOf(c.req.header("Tailscale-User-Login")), id, "button", { decisionId: c.req.param("id") }, Date.now());
     return o;
   };
 

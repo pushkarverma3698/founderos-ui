@@ -77,7 +77,7 @@ export async function actOrAsk(deps: Deps, p: Proposal, user: string, now: () =>
     }
     const out = await HANDLERS[id as keyof typeof HANDLERS](deps, a);
     if (!out.ok) return { text: `That didn't go through: ${out.error}.` };
-    record(deps.journal, user, id, "text", a, now());
+    if (!out.replay) record(deps.journal, user, id, "text", a, now());
     return { text: doneLine(id, a, out.data, row) };
   } catch (err) {
     // allow-failopen: not fail-open; the failure is spoken and nothing else runs.

@@ -2,7 +2,8 @@ import { DecisionActionResultSchema } from "@founderos/contract";
 import type { ActionOutcome } from "../decisions.js";
 import { fine, refuse, type Handler, type Out } from "./types.js";
 
-const toOut = (o: ActionOutcome): Out => (o.ok ? fine(DecisionActionResultSchema.parse(o.result)) : refuse(o.status, o.error));
+const toOut = (o: ActionOutcome): Out =>
+  o.ok ? { ...fine(DecisionActionResultSchema.parse(o.result)), ...(o.replay ? { replay: true as const } : {}) } : refuse(o.status, o.error);
 
 export const takeDefault: Handler<{ decisionId: string; key?: string }> = async ({ decisions }, { decisionId, key }) =>
   toOut(await decisions.act(decisionId, { kind: "default" }, key));

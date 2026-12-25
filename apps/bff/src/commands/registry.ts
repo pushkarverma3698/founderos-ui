@@ -75,6 +75,6 @@ export async function runCommand(deps: Deps, body: unknown, now: () => number = 
   }
   const out = await HANDLERS[id as keyof typeof HANDLERS](deps, parsedArgs.data as Record<string, unknown>);
   if (!out.ok) return out;
-  record(deps.journal, user, id, req.data.channel, parsedArgs.data as Record<string, unknown>, now());
+  if (!out.replay) record(deps.journal, user, id, req.data.channel, parsedArgs.data as Record<string, unknown>, now());
   return { ok: true, status: out.status ?? 200, result: { status: "ok", id, tier: def.tier, data: out.data } };
 }

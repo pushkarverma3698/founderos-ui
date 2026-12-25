@@ -62,7 +62,44 @@ describe("T-53 to-do classification", () => {
     expect(redact(`Use ${secret} here`)).not.toContain(secret);
     const f = todoFields(`Put the key ${secret} in ~/.config/x/y.env. Done.`);
     expect(JSON.stringify(f)).not.toContain(secret);
-    expect(redact("See https://example.invalid/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")).toContain("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    expect(redact("See https://example.invalid/docs/getting-started")).toContain("https://example.invalid/docs/getting-started");
+    const longSlug = "https://example.invalid/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens";
+    expect(redact(`See ${longSlug}`)).toBe(`See ${longSlug}`);
+    expect(redact("Go to https://u:p@ss@example.invalid/a")).toBe("Go to https://example.invalid/a");
+    expect(redact("Set postgres://admin:s3cretpw@db.invalid/app in the env.")).toBe("Set postgres://db.invalid/app in the env.");
+  });
+  it("T-80 strips query values from the link and the steps", () => {
+    const secret = "hunter2hunter2";
+    const f = todoFields(`Open https://example.invalid/setup?token=${secret}&x=1#key=${secret} and paste the key. Done.`);
+    expect(f.url).toBe("https://example.invalid/setup");
+    expect(JSON.stringify(f)).not.toContain(secret);
+    expect(f.steps?.[0]).toContain("https://example.invalid/setup and paste");
+    const n = todoFields("Make a token.", `Link: https://example.invalid/t?access_token=${secret}`);
+    expect(n.url).toBe("https://example.invalid/t");
+    expect(redact(`Go to https://u:${secret}@example.invalid/a.`)).toBe("Go to https://example.invalid/a.");
+  });
+  it("T-80 redacts a secret-shaped value in a URL path", () => {
+    const key = "AKIAIOSFODNN7EXAMPLE";
+    const long = "a".repeat(40);
+    const f = todoFields(`Open https://example.invalid/keys/${key}/edit and https://example.invalid/k/${long}. Done.`);
+    expect(JSON.stringify(f)).not.toContain(key);
+    expect(JSON.stringify(f)).not.toContain(long);
+    expect(f.url).toBe("https://example.invalid/keys/hidden/edit");
+    expect(redact("See https://example.invalid/keys/sk-abcdefghijklmnop")).not.toContain("sk-abcdef");
+  });
+  it("T-80 links the named service, not a loose word", () => {
+    expect(linkOf("Update the meta description in the Vercel settings.")).toBe("https://vercel.com/dashboard");
+    expect(linkOf("Add the app in Meta Developers.")).toBe("https://developers.facebook.com/apps/");
+    expect(linkOf("Connect WhatsApp.")).toBe("https://developers.facebook.com/apps/");
+    expect(linkOf("Fix the meta tags.")).toBeUndefined();
+  });
+  it("T-80 a choice with ' or ' between two actions is not a to-do", () => {
+    expect(isTodo("Keep the old runner or move to the new one", "")).toBe(false);
+    expect(isTodo("Make a token or ask for one", "")).toBe(false);
+    expect(isTodo("Open the page or the app. Paste the key.", "")).toBe(true);
+    expect(isTodo("Paste the error log or test output into the issue.", "")).toBe(true);
+    expect(isTodo("Add the key or log file to the env.", "")).toBe(true);
+    expect(isTodo("Keep the old runner or move to the new one. Add the key to the env file.", "")).toBe(true);
   });
   it("hides a real-shaped AWS access key id (no separator) in steps, title and where", () => {
     for (const id of ["AKIAIOSFODNN7EXAMPLE", "ASIAIOSFODNN7EXAMPLE"]) {

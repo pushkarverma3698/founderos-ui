@@ -3,7 +3,7 @@ import { InvalidInputError, NotImplementedError } from "../adapters/types.js";
 
 /** What every handler returns. The HTTP routes and POST /api/commands both map it the same way. */
 export type Fail = { ok: false; status: 400 | 403 | 404 | 409 | 410 | 501; error: string };
-export type Out = { ok: true; data: Record<string, unknown>; status?: 200 | 201 } | Fail;
+export type Out = { ok: true; data: Record<string, unknown>; status?: 200 | 201; replay?: true } | Fail;
 export type Handler<A> = (deps: Deps, args: A) => Promise<Out>;
 
 export const fine = (data: Record<string, unknown>, status?: 201): Out => ({ ok: true, data, ...(status ? { status } : {}) });
