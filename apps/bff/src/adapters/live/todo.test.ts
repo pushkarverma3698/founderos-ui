@@ -71,9 +71,9 @@ describe("T-53 to-do classification", () => {
   it("T-80 strips query values from the link and the steps", () => {
     const secret = "hunter2hunter2";
     const f = todoFields(`Open https://example.invalid/setup?token=${secret}&x=1#key=${secret} and paste the key. Done.`);
-    expect(f.url).toBe("https://example.invalid/setup");
+    expect(f.url).toBe("https://example.invalid/setup?x=1");
     expect(JSON.stringify(f)).not.toContain(secret);
-    expect(f.steps?.[0]).toContain("https://example.invalid/setup and paste");
+    expect(f.steps?.[0]).toContain("https://example.invalid/setup?x=1 and paste");
     const n = todoFields("Make a token.", `Link: https://example.invalid/t?access_token=${secret}`);
     expect(n.url).toBe("https://example.invalid/t");
     expect(redact(`Go to https://u:${secret}@example.invalid/a.`)).toBe("Go to https://example.invalid/a.");
@@ -121,5 +121,81 @@ describe("T-53 to-do classification", () => {
     const d = toDecision("jobs", row, Date.parse("2026-12-07T00:00:00Z"));
     expect(d).toMatchObject({ kind: "todo", url: "https://example.invalid/tokens", where: "~/.config/jobs/apify.env" });
     expect(d?.steps).toHaveLength(2);
+  });
+  it("T-82 (1) a link keeps safe query params and a hash route, and drops secret ones", () => {
+    expect(redact("Open https://console.example.invalid/iam/home?region=us-east-1#/users and look.")).toBe("Open https://console.example.invalid/iam/home?region=us-east-1#/users and look.");
+    expect(redact("Go to https://x.invalid/a?token=abc123&page=2&api_key=zzz.")).toBe("Go to https://x.invalid/a?page=2.");
+    expect(redact("Go to https://x.invalid/a?id=ghp_abcdefghijklmnopqrstuvwxyz0123&tab=1")).toBe("Go to https://x.invalid/a?tab=1");
+    expect(redact("See https://x.invalid/cb#access_token=abc&state=ok")).toBe("See https://x.invalid/cb#state=ok");
+    expect(redact("See https://x.invalid/app#/keys?secret=abc&view=all")).toBe("See https://x.invalid/app#/keys?view=all");
+    expect(linkOf("Open https://console.example.invalid/iam/home?region=us-east-1#/users now")).toContain("region=us-east-1#/users");
+    expect(todoFields("Open https://console.example.invalid/iam/home?region=us-east-1#/users. Add the user.").url).toBe("https://console.example.invalid/iam/home?region=us-east-1#/users");
+  });
+  it("T-82 (2) non-http links lose secret query values too", () => {
+    expect(redact("Use postgres://db.invalid/app?password=hunter2&sslmode=require now")).toBe("Use postgres://db.invalid/app?sslmode=require now");
+    expect(redact("Use redis://u:pw@cache.invalid:6379/0?db=1")).toBe("Use redis://cache.invalid:6379/0?db=1");
+  });
+  it("T-82 (3) userinfo with a quote or backtick in the password is removed", () => {
+    expect(redact("Open https://admin:pa'ss@host.invalid/a now")).toBe("Open https://host.invalid/a now");
+    expect(redact("Open https://admin:pa`ss@host.invalid/a now")).toBe("Open https://host.invalid/a now");
+    expect(redact("Open https://admin:pa\"ss@host.invalid/a now")).toBe("Open https://host.invalid/a now");
+  });
+  it("T-82 (4) log in or sign up is one action, not a choice", () => {
+    expect(isTodo("Log in or sign up to the dashboard, then paste the key.", "")).toBe(true);
+    expect(isTodo("Sign in or sign up to the portal.", "")).toBe(true);
+    expect(isTodo("Keep the old runner or move to the new one", "")).toBe(false);
+  });
+  it("T-82 (5) plain Meta links to the developer console, Meta description does not", () => {
+    expect(linkOf("Log in to Meta and add the app.")).toBe("https://developers.facebook.com/apps/");
+    expect(linkOf("Add a Meta description to the page.")).toBeUndefined();
+    expect(linkOf("Fix the Meta tags and the meta data.")).toBeUndefined();
+  });
+  it("T-82 (6) a slash in the password does not keep the password", () => {
+    expect(redact("Open https://u:p/ss@example.invalid/a now")).toBe("Open https://example.invalid/a now");
+    expect(redact("Open https://u:p/ss@example.invalid/a?x=1")).toBe("Open https://example.invalid/a?x=1");
+  });
+  it("T-82 (6) an @ further down the path is not userinfo", () => {
+    expect(redact("See https://www.npmjs.com/package/@types/node now.")).toBe("See https://www.npmjs.com/package/@types/node now.");
+    expect(redact("Read https://medium.com/@someone/post-title today.")).toBe("Read https://medium.com/@someone/post-title today.");
+    expect(redact("Open https://host.invalid:8080/a/@b now")).toBe("Open https://host.invalid:8080/a/@b now");
+    expect(redact("Open https://u:hunter2hunter2@host.invalid/a/@b now")).toBe("Open https://host.invalid/a/@b now");
+  });
+  it("T-82 (1) a hash token holding a / and a malformed escaped key are dropped", () => {
+    expect(redact("Open https://x.invalid/cb#access_token=ab/cd&state=ok now")).toBe("Open https://x.invalid/cb#state=ok now");
+    expect(redact("Open https://x.invalid/a?t%6Fken%=hunter2hunter2&x=1 now")).toBe("Open https://x.invalid/a?x=1 now");
+  });
+  it("T-82 (1) a param whose value nests a query, and ticket or otp params, are dropped", () => {
+    expect(redact("Open https://x.invalid/a?next=https://y.invalid/cb?token=hunter2&x=1 now")).toBe("Open https://x.invalid/a?x=1 now");
+    expect(redact("Open https://x.invalid/a?next=%2Fcb%3Ftoken%3Dhunter2&x=1 now")).toBe("Open https://x.invalid/a?x=1 now");
+    expect(redact("Open https://x.invalid/a?next=%2Fdashboard&ticket=ST-1234&otp=992211 now")).toBe("Open https://x.invalid/a?next=%2Fdashboard now");
+  });
+  it("T-82 (1) a hash route segment carrying a token, and pw, pin or hmac params, are dropped", () => {
+    expect(redact("Open https://x.invalid/app#/cb/access_token=abc123&state=ok now")).toBe("Open https://x.invalid/app#/cb/state=ok now");
+    expect(redact("Open https://x.invalid/app#/cb/id_token=abc123 now")).toBe("Open https://x.invalid/app#/cb/hidden now");
+    expect(redact("Open https://u:p?ss2ss@host.invalid/a now")).toBe("Open https://host.invalid/a now");
+    expect(redact("Open https://u:p#ss2ss@host.invalid/a now")).toBe("Open https://host.invalid/a now");
+    expect(redact("Open https://u:p@x/y@host.invalid/a now")).toBe("Open https://host.invalid/a now");
+    expect(redact("Use postgres://app:p?w@localhost:5432/app now")).toBe("Use postgres://localhost:5432/app now");
+    expect(redact("Open https://x.invalid/a?pw=hunter2&user_pin=1234&hmac=ab12&shipping=fast now")).toBe("Open https://x.invalid/a?shipping=fast now");
+  });
+  it("T-82 (7) matrix params with a secret key are dropped", () => {
+    expect(redact("Open https://x.invalid/a;jsessionid=abcdefsecret?x=1")).toBe("Open https://x.invalid/a?x=1");
+    expect(redact("Open https://x.invalid/a;v=2/b")).toBe("Open https://x.invalid/a;v=2/b");
+  });
+  it("T-82 (8) an adverb between or and the verb still makes a choice", () => {
+    expect(isTodo("Keep the old runner or just delete it", "")).toBe(false);
+    expect(isTodo("Pay the bill, or else turn off the service", "")).toBe(false);
+    expect(isTodo("Paste the error log or test output into the issue.", "")).toBe(true);
+  });
+  it("T-82 (9) doc ids and commit shas stay in known places on known hosts, key-shaped ones do not", () => {
+    const id = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg";
+    const sha = "0123456789abcdef0123456789abcdef01234567";
+    expect(redact(`Open https://docs.google.com/document/d/${id}/edit now`)).toBe(`Open https://docs.google.com/document/d/${id}/edit now`);
+    expect(redact(`Open https://drive.google.com/drive/folders/${id}`)).toBe(`Open https://drive.google.com/drive/folders/${id}`);
+    expect(redact(`See https://github.com/acme/widgets/commit/${sha}.`)).toBe(`See https://github.com/acme/widgets/commit/${sha}.`);
+    expect(redact(`See https://github.com/acme/widgets/blob/${sha}/README.md`)).toBe(`See https://github.com/acme/widgets/blob/${sha}/README.md`);
+    expect(redact(`See https://example.invalid/commit/${sha}`)).toBe("See https://example.invalid/commit/hidden");
+    expect(redact(`See https://github.com/acme/widgets/commit/ghp_abcdefghijklmnopqrstuvwxyz0123`)).toBe("See https://github.com/acme/widgets/commit/hidden");
+    expect(redact(`See https://github.com/acme/${sha}/x`)).toBe("See https://github.com/acme/hidden/x");
   });
 });
