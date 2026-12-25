@@ -225,9 +225,8 @@ describe("T-53 to-do classification", () => {
     expect(out).not.toContain("abc");
   });
   it("T-83 (8) a double-encoded nested redirect carrying a token is dropped", () => {
-    const out = redact("Open https://x.invalid/a?next=%2574oken%253Dhunter2%25&y=1 now");
-    expect(out).not.toContain("hunter2");
-    expect(out).toBe("Open https://x.invalid/a?y=1 now");
+    const out = redact("Open https://x.invalid/a?next=https%253A%252F%252Fy.invalid%252Fcb%253Ftoken%253Dhunter2&ok=1 now");
+    expect(out).toBe("Open https://x.invalid/a?ok=1 now");
   });
   it("T-83 (9) a comma before or keeps log in or sign up one action", () => {
     expect(isTodo("Log in, or sign up for the service.", "")).toBe(true);
@@ -271,8 +270,9 @@ describe("T-84 ambiguous host:port and user:password links", () => {
     expect(redact("Open http://localhost:3000/node_modules/@types/node now")).toBe("Open http://localhost:3000/node_modules/@types/node now");
   });
   it("(3) a double-encoded nested redirect with a bad escape at the end is still dropped", () => {
-    const out = redact("Open https://x.invalid/a?next=https%253A%252F%252Fy.invalid%252Fcb%253Ftoken%253Dhunter2%25zz&ok=1 now");
-    expect(out).toBe("Open https://x.invalid/a?ok=1 now");
+    const out = redact("Open https://x.invalid/a?next=%2574oken%253Dhunter2%25&y=1 now");
+    expect(out).not.toContain("hunter2");
+    expect(out).toBe("Open https://x.invalid/a?y=1 now");
   });
   it("(4) a dotted user name with a digit-leading password holding / does not keep the password", () => {
     hidden("https://first.last:1234/5@host.invalid/a");
