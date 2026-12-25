@@ -86,7 +86,8 @@ const decode = (s: string): string | undefined => {
     try {
       next = decodeURIComponent(cur);
     } catch {
-      // Malformed on the first pass: unreadable, dropped. Later: a literal % left by the last decode (100%25 -> 100%), kept.
+      // allow-failopen: a throw after a good pass is a literal % that the last decode produced (100%25 -> 100%); the value is
+      // still checked for secret shape and nested queries by safePair. Malformed on the first pass: unreadable, dropped.
       return i === 0 ? undefined : cur;
     }
     if (next === cur) return cur;
