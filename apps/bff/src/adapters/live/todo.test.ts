@@ -217,7 +217,7 @@ describe("T-53 to-do classification", () => {
   });
   it("T-83 (6) an email or @handle later in the link does not replace the real host", () => {
     expect(redact("Open https://u:pw@host.invalid/a?email=me@x.invalid now")).toBe("Open https://host.invalid/a now");
-    expect(redact("Open https://u:pw@host.invalid/a/@someone.invalid now")).toBe("Open https://host.invalid/a/@someone.invalid now");
+    expect(redact("Open https://u:pw@host.invalid/a/@someone.invalid now")).toBe("Open [link hidden] now");
   });
   it("T-83 (7) a token with / inside a hash route segment is fully hidden", () => {
     const out = redact("Open https://x.invalid/app#/cb/access_token=abc/defgh&state=ok now");
@@ -244,6 +244,12 @@ describe("T-83 lead review", () => {
     expect(redact("Open https://host.invalid:8080/a?email=me@x.invalid now")).toBe("Open https://host.invalid:8080/a now");
     expect(redact("Open https://localhost:8080/a?email=me@x.invalid now")).toBe("Open https://localhost:8080/a now");
     expect(redact("Open https://u:1234/5@host.invalid/a now")).toBe("Open https://host.invalid/a now");
+  });
+  it("a password holding @host:port or @dotted.name goes whole; a bare host:port with an email in its query keeps its host; a literal % param stays", () => {
+    expect(redact("Open https://u:p@a:1/x@host.invalid/a now")).toBe("Open [link hidden] now");
+    expect(redact("Open https://u:p@ab.cd/x@host.invalid/a now")).toBe("Open [link hidden] now");
+    expect(redact("Open http://jenkins:8080/job/a?by=me@x.invalid&y=1 now")).toBe("Open http://jenkins:8080/job/a?y=1 now");
+    expect(redact("Open https://x.invalid/s?q=100%25 now")).toBe("Open https://x.invalid/s?q=100%25 now");
   });
   it("an oauth code param is still dropped, a country code is kept", () => {
     expect(redact("Open https://x.invalid/cb?oauth_code=q1w2e3&country_code=in now")).toBe("Open https://x.invalid/cb?country_code=in now");

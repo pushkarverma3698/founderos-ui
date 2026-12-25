@@ -10,31 +10,44 @@ export const LINK_SPLIT = /([a-z][a-z0-9+.-]*:\/\/[^\s)>\]"'`]+)/i;
 const HOST_AFTER_AT = /^(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?=[:/?#]|$)|[A-Za-z0-9-]+(?=:\d))/;
 /** A bare name (localhost, an internal host) with no dot and no port: only used when no dotted host or host:port follows an @. */
 const BARE_AFTER_AT = /^[A-Za-z0-9-]+(?=[/?#]|$)/;
+/** The text up to an @ ends inside a query value (?email=me@...): that @ is not the userinfo one. */
+const IN_QUERY = /[?#&][^?#&/]*=[^?#&]*$/;
 /**
- * The index in rest where the real host starts, for a user:password@host link. The password may hold / ? # @. The first @
- * followed by a dotted host or host:port wins (a later email or @handle in the link cannot take over); with none, the last
- * @ followed by a bare name wins (fails closed: more is dropped).
+ * The index in rest where the real host starts, for a user:password@host link, or -1. The password may hold / ? # @, so
+ * an @ inside a query value after an earlier host (an email in ?email=) is skipped. One host-like @ left: it wins. Two or
+ * more: AMBIGUOUS. With none, the last @ followed by a bare name wins. A host:port link whose only host-like @ is in its
+ * query has no userinfo.
  */
-const hostStart = (rest: string): number => {
+const hostStart = (rest: string, portLike: boolean): number => {
+  const hosts: number[] = [];
   let bare = -1;
   for (let at = rest.indexOf("@"); at >= 0; at = rest.indexOf("@", at + 1)) {
     const after = rest.slice(at + 1);
-    if (HOST_AFTER_AT.test(after)) return at + 1;
-    if (BARE_AFTER_AT.test(after)) bare = at + 1;
+    if (HOST_AFTER_AT.test(after)) hosts.push(at + 1);
+    else if (BARE_AFTER_AT.test(after)) bare = at + 1;
   }
-  return bare;
+  if (hosts.length === 0) return bare;
+  let k = hosts.length - 1;
+  while (k > 0 && IN_QUERY.test(rest.slice(hosts[k - 1], (hosts[k] ?? 0) - 1))) k--;
+  // Two hosts outside a query: a password holding @host/ or an @handle.with.dots in the path. Either reading can be wrong.
+  if (k > 0) return AMBIGUOUS;
+  const first = hosts[0] ?? -1;
+  return portLike && IN_QUERY.test(rest.slice(0, first - 1)) ? -1 : first;
 };
+const AMBIGUOUS = -2;
 /**
  * user:password@ goes. With user: (not host:port) the password runs to the host @ (see hostStart), so any character in it
- * (/ ? # @ a quote) stays inside. host:8080/path is a port, unless a dotted host follows an @ (u:1234/5@host.invalid).
+ * (/ ? # @ a quote) goes with it. host:8080/path is a port, unless a dotted host follows an @ (u:1234/5@host.invalid).
  * Without a password, user@ counts only before the first / ? or #, so an @ further down a path (npmjs.com/package/@types,
  * medium.com/@name) is not userinfo.
  */
 const stripUserinfo = (text: string): string =>
   text.replace(SCHEME_TOKEN, (m, scheme: string, rest: string) => {
     if (/^[^/@:?#]+:/.test(rest)) {
-      const at = hostStart(rest);
       const portLike = /^[^/@:?#]+:\d+(?:[/?#]|$)/.test(rest);
+      const at = hostStart(rest, portLike);
+      // Ambiguous userinfo: the whole link goes (fails closed: no password shown, no link to a wrong host).
+      if (at === AMBIGUOUS && !(portLike && (rest.slice(0, rest.indexOf(":")).includes(".") || /^localhost:/i.test(rest)))) return "[link hidden]";
       // host.example:8080/... or localhost:8080/... is a host and port, not user:password: a later @ (an email in the query) is not userinfo.
       const user = rest.slice(0, rest.indexOf(":"));
       const hostLike = portLike && (user.includes(".") || user.toLowerCase() === "localhost");
@@ -67,17 +80,19 @@ const secretKey = (name: string): boolean => {
 };
 /** Decoded until stable (a double-encoded nested link reads as one); undefined when malformed or still encoded after 5 rounds, so the pair is dropped (fails closed). */
 const decode = (s: string): string | undefined => {
-  try {
-    let cur = s;
-    for (let i = 0; i < 5; i++) {
-      const next = decodeURIComponent(cur);
-      if (next === cur) return cur;
-      cur = next;
+  let cur = s;
+  for (let i = 0; i < 5; i++) {
+    let next: string;
+    try {
+      next = decodeURIComponent(cur);
+    } catch {
+      // Malformed on the first pass: unreadable, dropped. Later: a literal % left by the last decode (100%25 -> 100%), kept.
+      return i === 0 ? undefined : cur;
     }
-    return undefined;
-  } catch {
-    return undefined;
+    if (next === cur) return cur;
+    cur = next;
   }
+  return undefined;
 };
 /** A key=value pair is kept unless its name says secret, its value is token-shaped or nests a query, or it cannot be decoded. */
 const safePair = (pair: string): boolean => {
