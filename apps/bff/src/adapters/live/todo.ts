@@ -16,7 +16,7 @@ export { redact };
 /** Verbs that can follow "or" to offer a second action ("Keep X or move to Y"): such a sentence is a choice, not one instruction. */
 const CHOICE_VERBS = new Set([...ACTION_VERBS, "ask", "use", "wait", "skip", "leave", "stay", "try", "pick", "choose", "drop", "cancel"]);
 /** "log in or sign up" is one action (the page offers both), not a choice. */
-const FIXED_PAIR = /\b(?:log|sign)[\s-]?(?:in|up)\s+(?:and\/or|or|\/)\s+(?:log|sign)[\s-]?(?:in|up)\b/gi;
+const FIXED_PAIR = /\b(?:log|sign)[\s-]?(?:in|up)(?:,\s*|\s+)(?:and\/or|or|\/)\s+(?:log|sign)[\s-]?(?:in|up)\b/gi;
 const isChoice = (sentence: string): boolean => {
   // "or <verb> <to|the|a|for|...>" is a second action; "or log file" / "or test output" is a second object of one action.
   const m = /\bor\s+(?:(?:please|just|else|instead|simply|maybe|rather|then|also|even|only)\s+)*([a-z]+)\s+(the|a|an|to|for|it|them|one|on|with|up|back|over|until|in|this|that|your|off|out|down|into)\b/i.exec(sentence.replace(FIXED_PAIR, "sign in"));
@@ -53,13 +53,18 @@ const SERVICE_LINKS: ReadonlyArray<[RegExp, string]> = [
   [/\baws\b/i, "https://console.aws.amazon.com/"],
   [/\bvercel\b/i, "https://vercel.com/dashboard"],
   [/\bmeta (?:for )?(?:developers?|business|app|apps)\b|\bfacebook\b|\bwhatsapp\b/i, "https://developers.facebook.com/apps/"],
-  [/\bMeta\b(?![\s-]+(?:descriptions?|tags?|data|titles?)\b)/, "https://developers.facebook.com/apps/"],
+  [/\bMeta\b/, "https://developers.facebook.com/apps/"],
 ];
+/** A page's meta tags and meta-analysis are not the company: removed (any case) before the service match. */
+const META_PAGE = /\bmeta[\s-]+(?:descriptions?|tags?|keywords?|data|titles?|analy[sz]es?|analysis)\b/gi;
 
 /** The first http(s) link, trailing punctuation removed; else the page of a service the text names. */
 export function linkOf(text: string): string | undefined {
   const raw = URL_RE.exec(text)?.[0]?.replace(/[.,;:!]+$/, "");
-  if (!raw) return SERVICE_LINKS.find(([re]) => re.test(text))?.[1];
+  if (!raw) {
+    const named = text.replace(META_PAGE, " ");
+    return SERVICE_LINKS.find(([re]) => re.test(named))?.[1];
+  }
   try {
     new URL(raw);
     return raw;
