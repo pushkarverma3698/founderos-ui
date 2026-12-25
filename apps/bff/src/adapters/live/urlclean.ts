@@ -6,12 +6,22 @@ const SCHEME_TOKEN = /\b([a-z][a-z0-9+.-]*:\/\/)(\S+)/gi;
 /** The narrower link shape: stops at wrapping punctuation ( ) > ] " ' ` that sits around a link. */
 export const LINK_SPLIT = /([a-z][a-z0-9+.-]*:\/\/[^\s)>\]"'`]+)/i;
 
-/** user:password@ goes: everything up to the last @ before the first ? or # (a password may hold a / or a quote). */
+/**
+ * user:password@ goes. Normally it sits before the first /, up to the last @ there (a quote in a password stays inside).
+ * A / in the password is caught when the text before the last @ (before ? or #) is user:password: a colon before the
+ * first /, not a :port/. An @ further down a path (npmjs.com/package/@types, medium.com/@name) is not userinfo.
+ */
 const stripUserinfo = (text: string): string =>
   text.replace(SCHEME_TOKEN, (m, scheme: string, rest: string) => {
     const end = rest.search(/[?#]/);
-    const at = (end < 0 ? rest : rest.slice(0, end)).lastIndexOf("@");
-    return at < 0 ? m : scheme + rest.slice(at + 1);
+    const head = end < 0 ? rest : rest.slice(0, end);
+    const slash = head.indexOf("/");
+    const authAt = (slash < 0 ? head : head.slice(0, slash)).lastIndexOf("@");
+    if (authAt >= 0) return scheme + rest.slice(authAt + 1);
+    const at = head.lastIndexOf("@");
+    const before = head.slice(0, at);
+    const slashInPassword = at > 0 && /^[^/@:]+:[^@]*$/.test(before) && !/^[^/:]+:\d+\//.test(before);
+    return slashInPassword ? scheme + rest.slice(at + 1) : m;
   });
 
 export const hide = (t: string, mark = "[hidden]"): string => t.replace(SECRETISH, mark);

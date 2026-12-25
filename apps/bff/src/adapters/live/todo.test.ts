@@ -154,6 +154,12 @@ describe("T-53 to-do classification", () => {
     expect(redact("Open https://u:p/ss@example.invalid/a now")).toBe("Open https://example.invalid/a now");
     expect(redact("Open https://u:p/ss@example.invalid/a?x=1")).toBe("Open https://example.invalid/a?x=1");
   });
+  it("T-82 (6) an @ further down the path is not userinfo", () => {
+    expect(redact("See https://www.npmjs.com/package/@types/node now.")).toBe("See https://www.npmjs.com/package/@types/node now.");
+    expect(redact("Read https://medium.com/@someone/post-title today.")).toBe("Read https://medium.com/@someone/post-title today.");
+    expect(redact("Open https://host.invalid:8080/a/@b now")).toBe("Open https://host.invalid:8080/a/@b now");
+    expect(redact("Open https://u:hunter2hunter2@host.invalid/a/@b now")).toBe("Open https://host.invalid/a/@b now");
+  });
   it("T-82 (7) matrix params with a secret key are dropped", () => {
     expect(redact("Open https://x.invalid/a;jsessionid=abcdefsecret?x=1")).toBe("Open https://x.invalid/a?x=1");
     expect(redact("Open https://x.invalid/a;v=2/b")).toBe("Open https://x.invalid/a;v=2/b");
