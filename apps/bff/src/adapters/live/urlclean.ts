@@ -31,18 +31,20 @@ const SLUG = /^(?!(?:sk|pk|rk|ghp|gho|xox[abprs])-)[a-z]+(?:-[a-z]+)+$/;
 const hideSegment = (seg: string): string => (SLUG.test(seg) ? seg : hide(seg, "hidden"));
 
 const SECRET_KEY = /token|key|secret|pass|pwd|sig|code|auth|session|sid$|jwt|cred|bearer/i;
-const decode = (s: string): string => {
+/** undefined when the %-escapes are malformed: such a pair cannot be read, so it is dropped (fails closed). */
+const decode = (s: string): string | undefined => {
   try {
     return decodeURIComponent(s);
   } catch {
-    return s;
+    return undefined;
   }
 };
-/** A key=value pair is kept unless its name says secret or its value is token-shaped. */
+/** A key=value pair is kept unless its name says secret, its value is token-shaped, or it cannot be decoded. */
 const safePair = (pair: string): boolean => {
   const eq = pair.indexOf("=");
   const key = decode(eq < 0 ? pair : pair.slice(0, eq));
   const value = eq < 0 ? "" : decode(pair.slice(eq + 1));
+  if (key === undefined || value === undefined) return false;
   return !SECRET_KEY.test(key) && hide(value) === value && hide(pair) === pair;
 };
 const safePairs = (qs: string, sep: string): string => qs.split(sep).filter((p) => p === "" || safePair(p)).filter(Boolean).join(sep);
@@ -72,7 +74,8 @@ const cleanPath = (path: string): string => {
 
 /** A hash is a route (/users?x=1) or params (access_token=...&state=ok) or a plain anchor. */
 const cleanHash = (h: string): string => {
-  if (!h.includes("/") && h.includes("=")) return safePairs(h, "&");
+  // key=value before any / (access_token=ab/cd&state=ok): params, even when a value holds a /. A route starts with / or a word then /.
+  if (/^[^/?]*=/.test(h)) return safePairs(h, "&");
   const q = h.indexOf("?");
   const route = (q < 0 ? h : h.slice(0, q)).split("/").map(cleanSegment).join("/");
   const qs = q < 0 ? "" : safePairs(h.slice(q + 1), "&");

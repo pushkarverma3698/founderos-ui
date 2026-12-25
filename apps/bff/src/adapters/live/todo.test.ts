@@ -160,6 +160,10 @@ describe("T-53 to-do classification", () => {
     expect(redact("Open https://host.invalid:8080/a/@b now")).toBe("Open https://host.invalid:8080/a/@b now");
     expect(redact("Open https://u:hunter2hunter2@host.invalid/a/@b now")).toBe("Open https://host.invalid/a/@b now");
   });
+  it("T-82 (1) a hash token holding a / and a malformed escaped key are dropped", () => {
+    expect(redact("Open https://x.invalid/cb#access_token=ab/cd&state=ok now")).toBe("Open https://x.invalid/cb#state=ok now");
+    expect(redact("Open https://x.invalid/a?t%6Fken%=hunter2hunter2&x=1 now")).toBe("Open https://x.invalid/a?x=1 now");
+  });
   it("T-82 (7) matrix params with a secret key are dropped", () => {
     expect(redact("Open https://x.invalid/a;jsessionid=abcdefsecret?x=1")).toBe("Open https://x.invalid/a?x=1");
     expect(redact("Open https://x.invalid/a;v=2/b")).toBe("Open https://x.invalid/a;v=2/b");
