@@ -283,3 +283,21 @@ describe("T-84 ambiguous host:port and user:password links", () => {
     expect(redact("Open https://host.invalid:8080/a?by=me@x.invalid&y=1 now")).toBe("Open https://host.invalid:8080/a?y=1 now");
   });
 });
+
+describe("T-85 userinfo shapes that slipped", () => {
+  const hidden = (t: string): void => expect(redact(`Open ${t} now`)).toBe("Open [link hidden] now");
+  it("(1) a digit-led password holding ?k=v with no path after the real host is hidden", () => {
+    for (const t of ["https://u:12?k=v@host.invalid", "https://u:12?k=v@host.invalid?z=1", "https://u:12#k=v@host.invalid"]) {
+      const out = redact(`Open ${t} now`);
+      expect(out).not.toMatch(/k=v|:12/);
+      hidden(t);
+    }
+  });
+  it("(2) a bare-name host:port link with name@dotted inside a path or hash segment keeps its own host", () => {
+    for (const t of ["http://jenkins:8080/a/me@x.invalid", "http://jenkins:8080/a#me@x.invalid", "http://jenkins:8080/a/me@x.invalid/b"]) {
+      const out = redact(`Open ${t} now`);
+      expect(out).not.toMatch(/^Open (?:https?:\/\/)?x\.invalid/);
+      hidden(t);
+    }
+  });
+});
