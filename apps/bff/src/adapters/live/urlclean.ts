@@ -35,7 +35,10 @@ const stripUserinfo = (text: string): string =>
     if (/^[^/@:?#]+:/.test(rest)) {
       const at = hostStart(rest);
       const portLike = /^[^/@:?#]+:\d+(?:[/?#]|$)/.test(rest);
-      if (at > 0 && (!portLike || HOST_AFTER_AT.test(rest.slice(at)))) return scheme + rest.slice(at);
+      // host.example:8080/... or localhost:8080/... is a host and port, not user:password: a later @ (an email in the query) is not userinfo.
+      const user = rest.slice(0, rest.indexOf(":"));
+      const hostLike = portLike && (user.includes(".") || user.toLowerCase() === "localhost");
+      if (at > 0 && !hostLike && (!portLike || HOST_AFTER_AT.test(rest.slice(at)))) return scheme + rest.slice(at);
     }
     const authority = rest.split(/[/?#]/, 1)[0] ?? "";
     const at = authority.lastIndexOf("@");
@@ -53,8 +56,15 @@ const SECRET_PARTS = new Set([
   "token", "tokens", "key", "keys", "secret", "secrets", "pass", "passwd", "password", "pwd", "pw", "pin", "sig", "signature", "auth", "authorization",
   "session", "sessionid", "sid", "jwt", "cred", "creds", "credential", "credentials", "bearer", "ticket", "otp", "hmac", "apikey", "passcode", "oauth", "nonce",
 ]);
-const secretKey = (name: string): boolean =>
-  name === "code" || /(?:token|secret|passw|apikey|credential|session)/i.test(name) || name.split(/[_.-]|(?<=[a-z0-9])(?=[A-Z])/).some((p) => SECRET_PARTS.has(p.toLowerCase()));
+/** Names that contain a secret-looking word but are ordinary deep-link params. Only these are let through the substring rule. */
+const SAFE_NAMES = new Set(["authuser", "author", "authors", "authorid", "author_id", "design", "designs", "designer", "signup", "signin", "sign_up", "sign_in", "keyword", "keywords", "monkey"]);
+const SAFE_CODE = /^(?:country|zip|postal|post|lang|language|locale|currency|region|area|state|promo|color|colour|status|product|item|sku)[_-]?code$/i;
+/** Secret unless it is a known ordinary name: a whole secret part, or (fail closed) beta's substring rule. */
+const secretKey = (name: string): boolean => {
+  if (name.split(/[_.-]|(?<=[a-z0-9])(?=[A-Z])/).some((p) => SECRET_PARTS.has(p.toLowerCase()))) return true;
+  if (SAFE_NAMES.has(name.toLowerCase()) || SAFE_CODE.test(name)) return false;
+  return /token|key|secret|pass|pwd|sig|code|auth|session|sid$|jwt|cred|bearer|ticket|otp|hmac|nonce/i.test(name);
+};
 /** Decoded until stable (a double-encoded nested link reads as one); undefined when malformed or still encoded after 5 rounds, so the pair is dropped (fails closed). */
 const decode = (s: string): string | undefined => {
   try {

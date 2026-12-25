@@ -239,6 +239,12 @@ describe("T-53 to-do classification", () => {
 });
 
 describe("T-83 lead review", () => {
+  it("names beta dropped stay dropped unless known ordinary; host:port with a later @ keeps its host", () => {
+    expect(redact("Open https://x.invalid/cb?authcode=q1&Code=q2&accesskey=q3&xsig=q4&authuser=0&zip_code=12345 now")).toBe("Open https://x.invalid/cb?authuser=0&zip_code=12345 now");
+    expect(redact("Open https://host.invalid:8080/a?email=me@x.invalid now")).toBe("Open https://host.invalid:8080/a now");
+    expect(redact("Open https://localhost:8080/a?email=me@x.invalid now")).toBe("Open https://localhost:8080/a now");
+    expect(redact("Open https://u:1234/5@host.invalid/a now")).toBe("Open https://host.invalid/a now");
+  });
   it("an oauth code param is still dropped, a country code is kept", () => {
     expect(redact("Open https://x.invalid/cb?oauth_code=q1w2e3&country_code=in now")).toBe("Open https://x.invalid/cb?country_code=in now");
   });
