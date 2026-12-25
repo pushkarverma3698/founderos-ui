@@ -172,7 +172,10 @@ describe("T-53 to-do classification", () => {
   it("T-82 (1) a hash route segment carrying a token, and pw, pin or hmac params, are dropped", () => {
     expect(redact("Open https://x.invalid/app#/cb/access_token=abc123&state=ok now")).toBe("Open https://x.invalid/app#/cb/state=ok now");
     expect(redact("Open https://x.invalid/app#/cb/id_token=abc123 now")).toBe("Open https://x.invalid/app#/cb/hidden now");
-    expect(redact("Open https://u:p?ss2ss@host.invalid/a now")).not.toContain("ss2ss");
+    expect(redact("Open https://u:p?ss2ss@host.invalid/a now")).toBe("Open https://host.invalid/a now");
+    expect(redact("Open https://u:p#ss2ss@host.invalid/a now")).toBe("Open https://host.invalid/a now");
+    expect(redact("Open https://u:p@x/y@host.invalid/a now")).toBe("Open https://host.invalid/a now");
+    expect(redact("Use postgres://app:p?w@localhost:5432/app now")).toBe("Use postgres://localhost:5432/app now");
     expect(redact("Open https://x.invalid/a?pw=hunter2&user_pin=1234&hmac=ab12&shipping=fast now")).toBe("Open https://x.invalid/a?shipping=fast now");
   });
   it("T-82 (7) matrix params with a secret key are dropped", () => {
