@@ -30,7 +30,7 @@ export const hide = (t: string, mark = "[hidden]"): string => t.replace(SECRETIS
 const SLUG = /^(?!(?:sk|pk|rk|ghp|gho|xox[abprs])-)[a-z]+(?:-[a-z]+)+$/;
 const hideSegment = (seg: string): string => (SLUG.test(seg) ? seg : hide(seg, "hidden"));
 
-const SECRET_KEY = /token|key|secret|pass|pwd|sig|code|auth|session|sid$|jwt|cred|bearer|ticket|otp/i;
+const SECRET_KEY = /token|key|secret|pass|pwd|sig|code|auth|session|sid$|jwt|cred|bearer|ticket|otp|hmac|(?:^|[_-])(?:pw|pin)$/i;
 /** undefined when the %-escapes are malformed: such a pair cannot be read, so it is dropped (fails closed). */
 const decode = (s: string): string | undefined => {
   try {
@@ -46,7 +46,7 @@ const safePair = (pair: string): boolean => {
   const value = eq < 0 ? "" : decode(pair.slice(eq + 1));
   if (key === undefined || value === undefined) return false;
   // A value holding its own query, hash or userinfo (next=https://y/cb?token=...) could carry a secret inside: drop it.
-  if (/[?=&#@]/.test(value)) return false;
+  if (/[?=&#@]/.test(value) || key.includes("@")) return false; // a key with an @ is a password tail cut at ? or #
   return !SECRET_KEY.test(key) && hide(value) === value && hide(pair) === pair;
 };
 const safePairs = (qs: string, sep: string): string => qs.split(sep).filter((p) => p === "" || safePair(p)).filter(Boolean).join(sep);
@@ -55,7 +55,9 @@ const safePairs = (qs: string, sep: string): string => qs.split(sep).filter((p) 
 const cleanSegment = (seg: string): string => {
   const [name = "", ...params] = seg.split(";");
   const kept = params.filter((p) => safePair(p));
-  return [hideSegment(name), ...kept].join(";");
+  // A segment holding key=value pairs (a hash route like #/cb/access_token=...) is checked pair by pair, like a query.
+  const shown = name.includes("=") ? safePairs(name, "&") || "hidden" : hideSegment(name);
+  return [shown, ...kept].join(";");
 };
 
 /** Hosts whose links carry a long id (a doc id, a commit sha) right after these path words: the id is a page, not a secret, unless it starts like a key. */

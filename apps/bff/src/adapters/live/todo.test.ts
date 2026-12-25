@@ -169,6 +169,12 @@ describe("T-53 to-do classification", () => {
     expect(redact("Open https://x.invalid/a?next=%2Fcb%3Ftoken%3Dhunter2&x=1 now")).toBe("Open https://x.invalid/a?x=1 now");
     expect(redact("Open https://x.invalid/a?next=%2Fdashboard&ticket=ST-1234&otp=992211 now")).toBe("Open https://x.invalid/a?next=%2Fdashboard now");
   });
+  it("T-82 (1) a hash route segment carrying a token, and pw, pin or hmac params, are dropped", () => {
+    expect(redact("Open https://x.invalid/app#/cb/access_token=abc123&state=ok now")).toBe("Open https://x.invalid/app#/cb/state=ok now");
+    expect(redact("Open https://x.invalid/app#/cb/id_token=abc123 now")).toBe("Open https://x.invalid/app#/cb/hidden now");
+    expect(redact("Open https://u:p?ss2ss@host.invalid/a now")).not.toContain("ss2ss");
+    expect(redact("Open https://x.invalid/a?pw=hunter2&user_pin=1234&hmac=ab12&shipping=fast now")).toBe("Open https://x.invalid/a?shipping=fast now");
+  });
   it("T-82 (7) matrix params with a secret key are dropped", () => {
     expect(redact("Open https://x.invalid/a;jsessionid=abcdefsecret?x=1")).toBe("Open https://x.invalid/a?x=1");
     expect(redact("Open https://x.invalid/a;v=2/b")).toBe("Open https://x.invalid/a;v=2/b");
