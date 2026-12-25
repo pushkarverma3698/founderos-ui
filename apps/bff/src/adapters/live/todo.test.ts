@@ -237,3 +237,9 @@ describe("T-53 to-do classification", () => {
     expect(redact("Open https://app.example.invalid/f?raw&Ab12Cd34 now")).toBe("Open https://app.example.invalid/f?raw now");
   });
 });
+
+describe("T-83 lead review", () => {
+  it("an oauth code param is still dropped, a country code is kept", () => {
+    expect(redact("Open https://x.invalid/cb?oauth_code=q1w2e3&country_code=in now")).toBe("Open https://x.invalid/cb?country_code=in now");
+  });
+});

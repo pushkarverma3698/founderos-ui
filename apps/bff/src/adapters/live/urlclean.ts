@@ -51,7 +51,7 @@ const hideSegment = (seg: string): string => (SLUG.test(seg) ? seg : hide(seg, "
 /** Whole name parts (split on _ - . and camelCase) that say secret; authuser, design, signup, author and country_code are not. */
 const SECRET_PARTS = new Set([
   "token", "tokens", "key", "keys", "secret", "secrets", "pass", "passwd", "password", "pwd", "pw", "pin", "sig", "signature", "auth", "authorization",
-  "session", "sessionid", "sid", "jwt", "cred", "creds", "credential", "credentials", "bearer", "ticket", "otp", "hmac", "apikey", "passcode",
+  "session", "sessionid", "sid", "jwt", "cred", "creds", "credential", "credentials", "bearer", "ticket", "otp", "hmac", "apikey", "passcode", "oauth", "nonce",
 ]);
 const secretKey = (name: string): boolean =>
   name === "code" || /(?:token|secret|passw|apikey|credential|session)/i.test(name) || name.split(/[_.-]|(?<=[a-z0-9])(?=[A-Z])/).some((p) => SECRET_PARTS.has(p.toLowerCase()));
