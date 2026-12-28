@@ -4,8 +4,8 @@ import type { ReadText } from "./routines.js";
 
 /** Written by FounderOS on this host (founderos-jobs:T-143). */
 export const BOARD_FILE = "/opt/founderos-data/linkedin-growth/startups-board.json";
-/** FounderOS rewrites the file after the daily digest, the daily research and each tap; a day and a bit without one means a run was missed. */
-export const STALE_MS = 26 * 60 * 60_000;
+/** FounderOS rewrites the file every 10 minutes; past this age he is told the list is old. */
+export const STALE_MS = 3 * 60 * 60_000;
 
 const empty = (note: string): StartupList => ({ generatedAt: null, startups: [], note });
 
@@ -37,7 +37,7 @@ export function createStartups(readText: ReadText, logOnce: LogOnce, now: () => 
     const dropped = file.startups.length - startups.length;
     const notes = [
       dropped > 0 ? `${dropped} ${dropped === 1 ? "startup" : "startups"} could not be read.` : "",
-      now() - Date.parse(file.generated_at) > STALE_MS ? "FounderOS has not refreshed this list for more than a day." : "",
+      now() - Date.parse(file.generated_at) > STALE_MS ? "FounderOS has not refreshed this list for more than 3 hours." : "",
     ].filter(Boolean);
     return { generatedAt: file.generated_at, startups, ...(notes.length ? { note: notes.join(" ") } : {}) };
   };
