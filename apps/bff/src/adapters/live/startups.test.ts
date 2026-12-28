@@ -46,13 +46,22 @@ describe("startups board file", () => {
     expect(out.startups[0]).toMatchObject({ outreach: "sent", dossier: { other_roles: 2, researched_at: "2026-12-28T07:00:00.000Z", facts: [], people: [], news: [] } });
   });
 
-  it("drops and counts a bad row, and a javascript: link counts as bad", async () => {
-    const first = rows.find((r) => r.dossier);
-    if (!first?.dossier) throw new Error("the mock needs a researched row");
-    const evil = wire({ ...first, id: "evil", dossier: { ...first.dossier, news: [{ title: "x", url: "javascript:alert(1)" }] } });
-    const out = await read(file({ startups: [...rows.map(wire), evil, { company: "no id" }] }));
+  it("drops and counts a bad row", async () => {
+    const out = await read(file({ startups: [...rows.map(wire), { id: "x", verdict: "maybe" }, { company: "no id" }] }));
     expect(out.startups.map((s) => s.id)).toEqual(rows.map((s) => s.id));
     expect(out.note).toBe("2 startups could not be read.");
+  });
+
+  it("a bad link inside a dossier costs that entry, not the startup; a javascript: link never gets through", async () => {
+    const first = rows.find((r) => r.dossier);
+    if (!first?.dossier) throw new Error("the mock needs a researched row");
+    const good = { title: "ok", url: "https://a.example/n" };
+    const js = "javascript:alert(1)";
+    const row = wire({ ...first, dossier: { ...first.dossier, website: { text: js, source: js }, news: [{ title: "x", url: js }, good], people: [{ name: "N", role: "CTO", source: "/relative", search: js }] } });
+    const out = await read(file({ startups: [row] }));
+    expect(out.note).toBeUndefined();
+    expect(out.startups[0]?.dossier).toMatchObject({ website: null, news: [good], people: [], facts: first.dossier.facts });
+    expect(JSON.stringify(out)).not.toContain("javascript:");
   });
 
   it("says when the list is old", async () => {

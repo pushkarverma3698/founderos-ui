@@ -48,8 +48,8 @@ function DossierParts({ d }: { d: Dossier }) {
       {d.people.length > 0 && (
         <Part title="People">
           <ul className="su-list">
-            {d.people.map((p) => (
-              <li key={`${p.name}-${p.role}`} data-testid="startup-person">
+            {d.people.map((p, i) => (
+              <li key={`${i} ${p.name}-${p.role}`} data-testid="startup-person">
                 <strong>{p.name}</strong>, {p.role} <span className="su-links"><Out href={p.search}>Find on LinkedIn</Out> <Source href={p.source} /></span>
               </li>
             ))}
@@ -61,18 +61,18 @@ function DossierParts({ d }: { d: Dossier }) {
       {(d.roles.length > 0 || d.other_roles > 0) && (
         <Part title="Open roles">
           <ul className="su-list">
-            {d.roles.map((r) => <li key={r.url}><Out href={r.url} testid="startup-role">{r.title}</Out>{r.location ? `, ${r.location}` : ""}</li>)}
+            {d.roles.map((r, i) => <li key={`${i} ${r.url}`}><Out href={r.url} testid="startup-role">{r.title}</Out>{r.location ? `, ${r.location}` : ""}</li>)}
             {d.other_roles > 0 && <li>{d.other_roles} other {d.other_roles === 1 ? "role" : "roles"} outside your field</li>}
           </ul>
         </Part>
       )}
       {factGroups(d).map((g) => (
         <Part key={g.label} title={g.label}>
-          <ul className="su-list">{g.facts.map((f) => <li key={f.text} data-testid="startup-fact">{f.text} <Source href={f.source} /></li>)}</ul>
+          <ul className="su-list">{g.facts.map((f, i) => <li key={`${i} ${f.text}`} data-testid="startup-fact">{f.text} <Source href={f.source} /></li>)}</ul>
         </Part>
       ))}
       {d.news.length > 0 && (
-        <Part title="News"><ul className="su-list">{d.news.map((n) => <li key={n.url}><Out href={n.url}>{n.title}</Out></li>)}</ul></Part>
+        <Part title="News"><ul className="su-list">{d.news.map((n, i) => <li key={`${i} ${n.url}`}><Out href={n.url}>{n.title}</Out></li>)}</ul></Part>
       )}
     </>
   );
