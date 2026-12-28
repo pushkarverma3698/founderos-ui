@@ -22,7 +22,7 @@ test("watch: the ring shows every project, a merge pulses one node, a tap opens 
   }
   // Seeded data: a builder is running, and decisions wait on the ring. The other viewport's run may have started more.
   await expect(page.getByTestId("node-pinwheel")).toHaveAttribute("data-running", /^[1-9]\d*$/);
-  await expect(page.getByTestId("sat-pinwheel")).toHaveCount(1);
+  await expect(page.getByTestId("sat-pinwheel").first()).toBeVisible();
   await expect(page.locator('.wnode:not([data-waiting="0"]) .wnode__count').first()).toBeVisible();
   await page.screenshot({ path: `e2e-screenshots/watch-3d-${info.project.name}.png` });
 

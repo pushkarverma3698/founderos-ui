@@ -4,6 +4,7 @@ import type { Brief, BriefLine, Decision, Event, IdeaCreated, IdeaDraft, IdeaPre
 import { draftIdea } from "../ideas/classify.js";
 import { buildDecisions } from "./mock-decisions.js";
 import { buildProjects, buildRuns } from "./mock-data.js";
+import { buildStartups } from "./mock-startups.js";
 import { InvalidInputError, type Adapter } from "./types.js";
 
 export type MockOptions = { now?: () => number; eventEveryMs?: number; todos?: boolean };
@@ -143,6 +144,9 @@ export function createMockAdapter(opts: MockOptions = {}): Adapter {
     },
     async recordSpend() {
       return { recorded: true as const };
+    },
+    async listStartups() {
+      return buildStartups(now());
     },
     subscribe(listener) {
       listeners.add(listener);

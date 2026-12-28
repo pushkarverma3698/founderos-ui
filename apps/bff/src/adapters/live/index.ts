@@ -12,6 +12,7 @@ import { createGithub } from "./github.js";
 import { createRoutines, UNIT_NAME_RE, type ReadText } from "./routines.js";
 import { createDeployed, type ReadDeployed } from "./deployed.js";
 import { releaseLine } from "./release.js";
+import { createStartups } from "./startups.js";
 import { createTracker } from "./tracker.js";
 
 /** The default reads nothing, so a test never touches the real /opt; the server passes realReadDeployed. */
@@ -35,7 +36,8 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
   const github = createGithub(exec, logOnce);
   const routines = createRoutines(exec, logOnce, opts.readText);
   const automerge = createAutomerge(exec, logOnce);
-  const logins = createLogins(opts.readText ?? ((p) => readFile(p, "utf8")), logOnce);
+  const readText: ReadText = opts.readText ?? ((p) => readFile(p, "utf8"));
+  const logins = createLogins(readText, logOnce);
   const acked = new Map<string, number>(); // BFF state only: stuck-PR and login items taken as "I'll do it", hidden until they lapse
   const applied = new Map<string, Decision>(); // BFF state only: decisions written this run, shown as done
 
@@ -241,6 +243,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     },
     listRuns,
     listWaitingPrs,
+    listStartups: createStartups(readText, logOnce, now),
     async applyDecision(id: string, action: DecisionAction): Promise<void> {
       const ref = parseDecisionId(id);
       const d = (await waiting()).find((x) => x.id === id);
