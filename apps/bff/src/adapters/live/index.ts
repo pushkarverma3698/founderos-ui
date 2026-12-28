@@ -13,6 +13,7 @@ import { createRoutines, UNIT_NAME_RE, type ReadText } from "./routines.js";
 import { createDeployed, type ReadDeployed } from "./deployed.js";
 import { releaseLine } from "./release.js";
 import { createStartups } from "./startups.js";
+import { createHitl, type HitlOptions } from "./hitl.js";
 import { createTracker } from "./tracker.js";
 
 /** The default reads nothing, so a test never touches the real /opt; the server passes realReadDeployed. */
@@ -25,7 +26,7 @@ const RELEASE_POLL_MS = 15 * 60_000; // 8 repos x 4 polls an hour x 1-4 asks; a 
 const ACK_MS = 24 * 60 * 60_000;
 const WAITING_FRESH_MS = 60_000; // two missed 30 s polls and a read asks the tracker itself
 
-export type LiveOptions = { exec?: Exec; readText?: ReadText; readDeployed?: ReadDeployed; deployedFiles?: Record<string, string>; now?: () => number; pollMs?: number; ciPollMs?: number; releasePollMs?: number; logOnce?: LogOnce };
+export type LiveOptions = { exec?: Exec; readText?: ReadText; readDeployed?: ReadDeployed; deployedFiles?: Record<string, string>; now?: () => number; pollMs?: number; ciPollMs?: number; releasePollMs?: number; logOnce?: LogOnce; hitl?: HitlOptions };
 
 /** Adapter over the real tracker, `gh api` and systemd. Writes only `tracker unblock`, `tracker add` and the one narrow `sudo systemctl start`. */
 export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
@@ -33,6 +34,7 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
   const now = opts.now ?? Date.now;
   const logOnce = opts.logOnce ?? createLogOnce();
   const tracker = createTracker(exec);
+  const hitl = createHitl(logOnce, opts.hitl);
   const github = createGithub(exec, logOnce);
   const routines = createRoutines(exec, logOnce, opts.readText);
   const automerge = createAutomerge(exec, logOnce);
@@ -244,6 +246,8 @@ export function createLiveAdapter(opts: LiveOptions = {}): Adapter {
     listRuns,
     listWaitingPrs,
     listStartups: createStartups(readText, logOnce, now),
+    listApprovals: hitl.list,
+    decideApproval: hitl.decide,
     async applyDecision(id: string, action: DecisionAction): Promise<void> {
       const ref = parseDecisionId(id);
       const d = (await waiting()).find((x) => x.id === id);

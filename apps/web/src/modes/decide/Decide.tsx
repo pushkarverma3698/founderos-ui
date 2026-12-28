@@ -6,6 +6,7 @@ import { useVoice } from "../../voice/useVoice.js";
 import { keysBlocked } from "../../components/paletteModel.js";
 import { url } from "../../base.js";
 import { detailLines, linkHref, swipeChoice } from "./describe.js";
+import { Approvals } from "./Approvals.js";
 import { NeedsRows } from "./NeedsRows.js";
 import { AutoBatch } from "./AutoBatch.js";
 import { DetailLine } from "./DetailLine.js";
@@ -127,6 +128,7 @@ export function Decide({ state, needs = [], batch }: { state: State; needs?: rea
         {(error ?? voice.problem) && <p className="home__detail decide__error" role="alert">{error ?? voice.problem}</p>}
       </section>
       {batch && <AutoBatch auto={batch.auto} onHold={batch.onHold} onDone={batch.onDone} />}
+      <Approvals />
       <NeedsRows needs={needs} />
       {(queued > 0 || offline) && (
         <p className="home__detail decide__queued" data-testid="queued" role="status">
