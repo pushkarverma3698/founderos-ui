@@ -10,6 +10,7 @@ import { Brief } from "./modes/brief/Brief.js";
 import { Drive } from "./modes/drive/Drive.js";
 import { Decide } from "./modes/decide/Decide.js";
 import { useDecisions } from "./modes/decide/useDecisions.js";
+import { Startups } from "./modes/startups/Startups.js";
 import { Watch } from "./modes/watch/Watch.js";
 import { appPath, url } from "./base.js";
 import "./styles.css";
@@ -47,7 +48,7 @@ export function App() {
     <div className="shell">
       <CommandPalette />
       <Header waiting={waiting} status={status} path={path} />
-      {path === "/ask" ? <Ask /> : deciding ? <Decide state={decide} needs={needs?.needs} batch={batch} /> : path === "/brief" ? <Brief /> : path === "/watch" ? <Watch /> : <Home metrics={metrics} status={status} waiting={waiting} />}
+      {path === "/ask" ? <Ask /> : deciding ? <Decide state={decide} needs={needs?.needs} batch={batch} /> : path === "/brief" ? <Brief /> : path === "/watch" ? <Watch /> : path === "/startups" ? <Startups /> : <Home metrics={metrics} status={status} waiting={waiting} />}
     </div>
   );
 }

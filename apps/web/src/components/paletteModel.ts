@@ -9,6 +9,7 @@ export const GO: Entry[] = [
   { kind: "go", key: "go-decide", label: "Go to Decide", path: "/decide" },
   { kind: "go", key: "go-brief", label: "Go to Brief", path: "/brief" },
   { kind: "go", key: "go-watch", label: "Go to Watch", path: "/watch" },
+  { kind: "go", key: "go-startups", label: "Go to Startups", path: "/startups" },
   { kind: "go", key: "go-ask", label: "Go to Ask", path: "/ask" },
 ];
 
