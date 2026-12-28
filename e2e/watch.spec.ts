@@ -22,7 +22,13 @@ test("watch: the ring shows every project, a merge pulses one node, a tap opens 
   }
   // Seeded data: a builder is running, and decisions wait on the ring. The other viewport's run may have started more.
   await expect(page.getByTestId("node-pinwheel")).toHaveAttribute("data-running", /^[1-9]\d*$/);
-  await expect(page.getByTestId("sat-pinwheel").first()).toBeVisible();
+  // One satellite per running builder, three at most. Both are read in one go, as a run can start in between.
+  const satellites = () =>
+    page.getByTestId("node-pinwheel").evaluate((node) => {
+      const shown = node.querySelectorAll('[data-testid="sat-pinwheel"]').length;
+      return shown > 0 && shown === Math.min(Number(node.getAttribute("data-running")), 3);
+    });
+  await expect.poll(satellites).toBe(true);
   await expect(page.locator('.wnode:not([data-waiting="0"]) .wnode__count').first()).toBeVisible();
   await page.screenshot({ path: `e2e-screenshots/watch-3d-${info.project.name}.png` });
 
