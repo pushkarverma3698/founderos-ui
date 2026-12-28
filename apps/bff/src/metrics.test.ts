@@ -2,10 +2,10 @@ import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MetricsSchema, type Decision } from "@founderos/contract";
+import { DecisionSchema, MetricsSchema, type Decision } from "@founderos/contract";
 import { createMockAdapter } from "./adapters/mock.js";
 import { createApp } from "./app.js";
-import { computeMetrics, createMetricsStore, median, withMetrics } from "./metrics.js";
+import { computeMetrics, createMetricsStore, median, startMetricsPoll, withMetrics } from "./metrics.js";
 
 const H = 3_600_000;
 const D = 24 * H;
@@ -131,5 +131,55 @@ describe("file and decorator", () => {
     expect(after.answered).toBe(1);
     expect(after.medianMs).not.toBeNull();
     expect(after.summary).toMatch(/^Median answer time /);
+  });
+});
+
+describe("startMetricsPoll", () => {
+  const dec = (id: string): Decision => DecisionSchema.parse({ id, projectId: "p", taskId: "T-1", title: "t", question: "q", default: "d", reason: "other", reversible: true, askedAt: new Date().toISOString(), status: "waiting" });
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("records a new decision and marks it answered when it leaves, with no HTTP call", async () => {
+    let list: Decision[] = [];
+    const adapter = { ...createMockAdapter(), listDecisions: async () => list };
+    const store = createMetricsStore();
+    const stop = startMetricsPoll(adapter, store, 30_000);
+    await vi.advanceTimersByTimeAsync(0);
+    list = [dec("x-1")];
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(store.snapshot()["x-1"]?.answeredAt).toBeUndefined();
+    expect(Object.keys(store.snapshot())).toEqual(["x-1"]);
+    list = [];
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(store.snapshot()["x-1"]?.answeredAt).toBeTypeOf("number");
+    stop();
+  });
+
+  it("shares one store with the HTTP routes: a decision seen by both counts once", async () => {
+    const list = [dec("x-2")];
+    const adapter = { ...createMockAdapter(), listDecisions: async () => list };
+    const store = createMetricsStore();
+    const stop = startMetricsPoll(adapter, store, 30_000);
+    await vi.advanceTimersByTimeAsync(0);
+    const app = createApp(adapter, undefined, { metrics: store });
+    await app.request("/api/decisions");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(Object.keys(store.snapshot())).toEqual(["x-2"]);
+    expect(computeMetrics(store.snapshot(), Date.now()).waiting).toBe(1);
+    stop();
+  });
+
+  it("a failing list does not throw or stop the poll", async () => {
+    let fail = true;
+    const adapter = { ...createMockAdapter(), listDecisions: async () => { if (fail) throw new Error("boom"); return [dec("x-3")]; } };
+    const store = createMetricsStore();
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const stop = startMetricsPoll(adapter, store, 30_000);
+    await vi.advanceTimersByTimeAsync(0);
+    fail = false;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(Object.keys(store.snapshot())).toEqual(["x-3"]);
+    err.mockRestore();
+    stop();
   });
 });
