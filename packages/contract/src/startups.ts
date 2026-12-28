@@ -42,6 +42,21 @@ export const StartupSchema = z.object({
 });
 export type Startup = z.infer<typeof StartupSchema>;
 
+/** The dossier as FounderOS stores it: camelCase, and briefs made before T-140 have no facts, people or news. */
+const BoardDossierSchema = DossierSchema.omit({ other_roles: true, researched_at: true, facts: true, people: true, news: true }).extend({
+  otherRoles: DossierSchema.shape.other_roles.default(0),
+  researchedAt: z.string(),
+  facts: DossierSchema.shape.facts.default([]),
+  people: DossierSchema.shape.people.default([]),
+  news: DossierSchema.shape.news.default([]),
+}).transform(({ otherRoles, researchedAt, ...rest }): Dossier => ({ ...rest, other_roles: otherRoles, researched_at: researchedAt }));
+
+/** One row of startups-board.json (FounderOS src/jobs/funded-board.ts), turned into the row the screen reads. */
+export const StartupBoardRowSchema = StartupSchema.omit({ outreach: true, dossier: true }).extend({
+  outreach_status: StartupSchema.shape.outreach,
+  dossier: BoardDossierSchema.nullable(),
+}).transform(({ outreach_status, ...rest }): Startup => ({ ...rest, outreach: outreach_status }));
+
 /** GET /api/startups. `note` says why the list is empty or short, in words for him. */
 export const StartupListSchema = z.object({
   generatedAt: z.string().datetime().nullable(),
