@@ -4,7 +4,11 @@ import type { ReadText } from "./routines.js";
 
 /** Written by FounderOS on this host (founderos-jobs:T-143). */
 export const BOARD_FILE = "/opt/founderos-data/linkedin-growth/startups-board.json";
-/** FounderOS rewrites the file every 10 minutes; past this age he is told the list is old. */
+/**
+ * FounderOS rewrites the file every 10 minutes: the "funded-board" job in its
+ * src/jobs/scheduler.ts (FounderOS #1626). The daily digest and taps also write it.
+ * Past this age he is told the list is old.
+ */
 export const STALE_MS = 3 * 60 * 60_000;
 
 const empty = (note: string): StartupList => ({ generatedAt: null, startups: [], note });
