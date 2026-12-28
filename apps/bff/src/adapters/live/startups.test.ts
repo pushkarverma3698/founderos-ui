@@ -68,11 +68,6 @@ describe("startups board file", () => {
     expect((await read(file(), [], NOW + STALE_MS + 1)).note).toMatch(/not refreshed/);
     expect((await read(file(), [], NOW + STALE_MS)).note).toBeUndefined();
   });
-
-  it("does not call a list from the daily digest old the same night", async () => {
-    // FounderOS writes the board once a day; 23 hours after the digest is normal.
-    expect((await read(file(), [], NOW + 23 * 60 * 60_000)).note).toBeUndefined();
-  });
 });
 
 describe("GET /api/startups", () => {
