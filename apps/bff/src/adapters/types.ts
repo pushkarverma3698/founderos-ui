@@ -1,4 +1,4 @@
-import type { Brief, Decision, Event, IdeaCreated, IdeaDraft, IdeaPreview, Project, Run, RoutineStart, StartupList } from "@founderos/contract";
+import type { Brief, Decision, Event, IdeaCreated, IdeaDraft, IdeaPreview, Project, Run, RoutineStart, StartupList, ApprovalList, ApprovalDecision, ApprovalResult } from "@founderos/contract";
 
 /** What the adapter is asked to write once the BFF's undo window has closed. "later" never reaches it. */
 export type DecisionAction = { kind: "default" } | { kind: "answer"; text: string } | { kind: "done" } | { kind: "cant"; text?: string };
@@ -40,6 +40,10 @@ export interface Adapter {
   githubLimit?(): Promise<GithubLimit | null>;
   /** Optional: every funded startup FounderOS found, newest first, with its dossier. Missing: the route answers 501. */
   listStartups?(): Promise<StartupList>;
+  /** Optional: FounderOS approvals (email drafts, job applications) still waiting. Missing: the route answers 501. */
+  listApprovals?(): Promise<ApprovalList>;
+  /** Optional: approve or reject one. FounderOS does the send; a second call answers `already_handled`. */
+  decideApproval?(id: string, decision: ApprovalDecision): Promise<ApprovalResult>;
   /** Returns the unsubscribe function. */
   subscribe(listener: (event: Event) => void): () => void;
 }
