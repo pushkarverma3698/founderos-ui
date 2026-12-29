@@ -3,6 +3,7 @@ import { releaseText } from "@founderos/contract";
 import type { Brief, BriefLine, Decision, Event, IdeaCreated, IdeaDraft, IdeaPreview, Project, RoutineStart, Run } from "@founderos/contract";
 import { draftIdea } from "../ideas/classify.js";
 import { buildDecisions } from "./mock-decisions.js";
+import { createMockApprovals } from "./mock-approvals.js";
 import { buildProjects, buildRuns } from "./mock-data.js";
 import { buildStartups } from "./mock-startups.js";
 import { InvalidInputError, type Adapter } from "./types.js";
@@ -16,6 +17,7 @@ export function createMockAdapter(opts: MockOptions = {}): Adapter {
   const projects: Project[] = buildProjects(now());
   const decisions: Decision[] = buildDecisions(now(), opts.todos ?? false);
   const runs: Run[] = buildRuns(now());
+  const approvals = createMockApprovals(now());
   const listeners = new Set<(e: Event) => void>();
   const ideas: IdeaCreated[] = []; // filed cards, in memory
   const started = new Set<string>(); // routines "Build now" started this run
@@ -145,6 +147,8 @@ export function createMockAdapter(opts: MockOptions = {}): Adapter {
     async recordSpend() {
       return { recorded: true as const };
     },
+    listApprovals: approvals.list,
+    decideApproval: approvals.decide,
     async listStartups() {
       return buildStartups(now());
     },

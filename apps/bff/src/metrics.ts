@@ -144,3 +144,26 @@ export function withMetrics(adapter: Adapter, store: MetricsStore): Adapter {
     },
   });
 }
+
+export const METRICS_POLL_MS = 30_000;
+
+/** Feeds the store on a timer, so decisions are recorded whether or not the app is open. Returns stop. */
+export function startMetricsPoll(adapter: Adapter, store: MetricsStore, everyMs: number = METRICS_POLL_MS): () => void {
+  let busy = false;
+  const poll = async (): Promise<void> => {
+    if (busy) return;
+    busy = true;
+    try {
+      store.observe(await adapter.listDecisions());
+    } catch (err) {
+      // allow-failopen: metrics are a side record; a failed poll is retried on the next beat
+      console.error(`metrics poll: ${String(err)}`);
+    } finally {
+      busy = false;
+    }
+  };
+  void poll();
+  const timer = setInterval(() => void poll(), everyMs);
+  timer.unref();
+  return () => clearInterval(timer);
+}
